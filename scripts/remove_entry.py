@@ -2,6 +2,8 @@
 Reads SCHOOL, TIE and WHOLE_SCHOOL from the environment and writes DATA_PATH in place.
 With neither TIE nor WHOLE_SCHOOL it only lists the school's ties."""
 import json, os, re, sys
+from datetime import datetime
+from zoneinfo import ZoneInfo
 from school_names import norm, suggest
 
 def report(text, env="GITHUB_STEP_SUMMARY"):
@@ -65,6 +67,7 @@ else:
             stop("That text matches %d ties. Use the number instead.\n\n%s" % (len(gone), numbered(rec)))
     board_gone = any(t["cat"] == "board" and t["title"] in gone for t in rec["ties"])
     rec["ties"] = [t for t in rec["ties"] if t["title"] not in gone]
+    rec["checked"] = datetime.now(ZoneInfo("America/New_York")).strftime("%Y-%m")   # the map's "Last checked" date
     title = "Remove %d %s from %s" % (len(gone), "tie" if len(gone) == 1 else "ties", rec["n"])
     body = "Removes from %s:\n\n%s" % (name, "\n".join("- " + t for t in gone))
     if board_gone:

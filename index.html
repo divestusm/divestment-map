@@ -239,6 +239,7 @@ svg{display:block;width:100%;height:100%}
 .tie ul{margin:0;padding-left:16px;font-size:12.5px;color:var(--muted)}
 .tie li{margin:2px 0;overflow-wrap:anywhere}
 .none{color:var(--muted);font-size:13px}
+.noties{text-align:center;border:1px solid var(--line);border-radius:12px;padding:14px;margin:0 0 14px}.noties b{font-size:16px}.noties p{color:var(--muted);font-size:13px;margin:6px 0 12px}.noties a{display:inline-block;text-decoration:none;color:inherit}
 .small{font-size:12px;color:var(--dim);margin-top:14px}
 .modal{position:fixed;inset:0;background:rgb(0 0 0/.6);backdrop-filter:blur(2px);display:flex;align-items:flex-start;justify-content:center;padding:max(16px,env(safe-area-inset-top,0px)) 16px 16px;overflow:auto;z-index:50}
 .sheet{position:relative;background:var(--surface);border:1px solid var(--line);border-radius:16px;max-width:720px;width:100%;padding:24px;box-shadow:0 24px 64px rgb(0 0 0/.4)}
@@ -380,7 +381,7 @@ svg{display:block;width:100%;height:100%}
         <div class="fseg" data-k="ctl"><span>Control</span><div class="seg2" role="group">
           <button data-v="" aria-pressed="true">All</button><button data-v="public">Public</button><button data-v="private">Private</button><button data-v="forprofit">For-profit</button></div></div>
         <div class="fseg" data-k="status"><span>Research status</span><div class="seg2" role="group">
-          <button data-v="" aria-pressed="true">Any</button><button data-v="pilot">Researched</button><button data-v="awards">Partly checked</button><button data-v="queued">Unresearched</button></div></div>
+          <button data-v="" aria-pressed="true">Any</button><button data-v="pilot">Researched</button><button data-v="awards">Partly checked</button></div></div>
         <div class="fseg" data-k="ties"><span>Ties found</span><div class="seg2" role="group">
           <button data-v="" aria-pressed="true">Any</button><button data-v="any">Has a tie</button><button data-v="doc">Documented</button><button data-v="none">None found</button></div></div>
         <div class="fseg" data-k="r1"><span>Research size</span><div class="seg2" role="group">
@@ -407,14 +408,14 @@ svg{display:block;width:100%;height:100%}
         <div><span class="dot" style="background:var(--lead)"></span>1 tie type found</div>
         <div><span class="dot" style="background:var(--none)"></span>Checked, no ties found</div>
         <div><span class="dot ring"></span>Partly checked, nothing found so far</div>
-        <div><span class="dot" style="background:var(--queue)"></span>Partly checked (lighter review) or not yet researched</div>
+        <div><span class="dot" style="background:var(--queue)"></span>Partly checked (lighter review)</div>
         <div><span class="dot cl"></span>Closed school, not counted</div>
       </div>
-      <p class="small" style="margin-top:10px">Gray means a lighter review or none yet, not that the school is clear. A ring means the check is partial, such as a board reviewed by names only. Dot size follows DoD awards, FY2021-25.</p>
+      <p class="small" style="margin-top:10px">Gray means a lighter review, not that the school is clear. A ring means the check is partial, such as a board reviewed by names only. Dot size follows DoD awards, FY2021-25.</p>
       <p class="small" style="margin-top:8px">A listing means we found a public source for a tie, not that the school or anyone named did anything wrong. Something wrong or out of date? Open the school and press Request a correction.</p>
     </div>
     <div class="introBanner" id="introBanner" hidden role="status">
-      <p><b>Gray dots aren't "clear."</b> They mean that school was only partly checked or not yet researched. <button class="linklike" id="introLegend" type="button">See what each color means</button></p>
+      <p><b>Gray dots aren't "clear."</b> They mean that school was only partly checked. <button class="linklike" id="introLegend" type="button">See what each color means</button></p>
       <button class="pclose" id="introClose" aria-label="Dismiss">✕</button>
     </div>
     <section class="mapwrap" aria-label="Map of US universities">
@@ -456,7 +457,6 @@ svg{display:block;width:100%;height:100%}
       <option value="">Any</option>
       <option value="pilot">Researched</option>
       <option value="awards">Partly checked</option>
-      <option value="queued">Unresearched</option>
     </select>
   </div>
   <div id="cmpBar" hidden></div>
@@ -515,12 +515,12 @@ function derive(d){
   d.leadCats={}; (d.ties||[]).forEach(t=>{ if(t.tier==='lead') d.leadCats[t.cat]=1; });
   d.nc=Object.keys(d.cats).length; d.hasDoc=Object.values(d.cats).includes(3);
   if(!d.cc)d.cc=d.st==='pilot'?['mil','imod','inst']:[];
-  // award-tier schools have had a lighter review, except the ones flagged unreviewed
-  d.lite=d.st==='awards'&&!d.unreviewed;d.rs=d.unreviewed?'queued':d.st;
+  // award-tier schools are partly checked; the ones flagged unreviewed also missed the hand pass
+  d.lite=d.st==='awards'&&!d.unreviewed;d.rs=d.st;
   d.scope=d.bb?(d.bb.scope||(!d.bb.src&&!(d.bb.note||'').trim()?'none':/^\s*partial|names only|not screened/i.test(d.bb.note||'')?'partial':'full')):'none';
   d.hasLead=Object.keys(d.leadCats).length>0;
   d.chk=d.nc||d.hasLead?'ties':d.st!=='pilot'?'unchecked':d.scope==='full'?'clear':'partial';
-  d.hay=[d.n,d.c,d.s,SN[d.s]||'',d.sys||'',d.ctl==='private'?'private nonprofit':d.ctl==='forprofit'?'private for-profit':'public',d.r1?'r1 r2 research university':'',d.st==='pilot'?'researched':d.lite?'partly checked partial':'not yet researched',d.hasDoc?'documented':'',(d.ties||[]).some(t=>t.tier==='reported')?'reported':'',(d.ties||[]).some(t=>t.tier==='lead')?'lead':'',d.closed?'closed':'',d.chk==='partial'?'partly checked partial':''].join(' ').toLowerCase();
+  d.hay=[d.n,d.c,d.s,SN[d.s]||'',d.sys||'',d.ctl==='private'?'private nonprofit':d.ctl==='forprofit'?'private for-profit':'public',d.r1?'r1 r2 research university':'',d.st==='pilot'?'researched':d.st==='awards'?'partly checked partial':'not yet researched',d.hasDoc?'documented':'',(d.ties||[]).some(t=>t.tier==='reported')?'reported':'',(d.ties||[]).some(t=>t.tier==='lead')?'lead':'',d.closed?'closed':'',d.chk==='partial'?'partly checked partial':''].join(' ').toLowerCase();
 }
 DATA.forEach(derive);
 const byId=Object.fromEntries(DATA.map(d=>[d.id,d]));
@@ -821,7 +821,7 @@ function restoreFromURL(){
   urlSyncSuppressed=true;
   if(p.has('ctl'))state.f.ctl=p.get('ctl');
   if(p.has('st'))state.f.st=p.get('st');
-  if(p.has('status'))state.f.status=p.get('status');
+  if(p.has('status')&&p.get('status')!=='queued')state.f.status=p.get('status');
   if(p.has('ties'))state.f.ties=p.get('ties');
   if(p.has('r1'))state.f.r1=p.get('r1');
   if(p.has('sys'))state.f.sys=p.get('sys');
@@ -841,7 +841,7 @@ function restoreFromURL(){
 }
 function statsHTML(){const p=OPEN.filter(d=>d.st==='pilot');
   const withTies=p.filter(d=>d.nc>0).length, doc=p.filter(d=>d.hasDoc).length;
-  return [['4-year schools open',OPEN.length],['Researched by hand',p.length],['Checked, no ties found',OPEN.filter(d=>d.chk==='clear').length],['Partly checked, nothing found so far',OPEN.filter(d=>d.chk==='partial').length],['Partly checked, lighter review',OPEN.filter(d=>d.lite).length],['With a tie found',withTies],['With a documented tie',doc],['Not yet researched',OPEN.filter(d=>d.rs==='queued').length],['Closed since 2023, not counted',DATA.length-OPEN.length]].map(a=>'<div class="stat"><span>'+a[0]+'</span><b>'+a[1]+'</b></div>').join('');}
+  return [['4-year schools open',OPEN.length],['Researched by hand',p.length],['Checked, no ties found',OPEN.filter(d=>d.chk==='clear').length],['Partly checked, nothing found so far',OPEN.filter(d=>d.chk==='partial').length],['Partly checked, lighter review',OPEN.filter(d=>d.st==='awards').length],['With a tie found',withTies],['With a documented tie',doc],['Closed since 2023, not counted',DATA.length-OPEN.length]].map(a=>'<div class="stat"><span>'+a[0]+'</span><b>'+a[1]+'</b></div>').join('');}
 function renderStats(){const p=OPEN.filter(d=>d.st==='pilot').length,f=OPEN.filter(d=>d.st==='pilot'&&(d.ties||[]).some(t=>t.tier==='documented'||t.tier==='reported')).length;$('#sub').innerHTML=OPEN.length+' 4-year schools · '+p+' researched · <em class="flagN">'+f+' flagged</em>';}
 function renderChips(){const p=DATA.filter(fMatch);
   $('#chips').innerHTML=CATS.map(c=>'<button class="chip" data-k="'+c.k+'" aria-pressed="'+state.cats.has(c.k)+'" title="'+esc(c.n)+'"><i></i><span class="cn">'+esc(c.n)+'</span><em>'+p.filter(d=>catHit(d,c.k)).length+'</em></button>').join('');
@@ -852,9 +852,11 @@ $('#docOnly').onclick=()=>{state.docOnly=!state.docOnly;applyFilters()};
 function tieHTML(t){const T=TIER[t.tier];
   return '<div class="tie"><span class="badge '+T.c+'">'+T.n+'</span><div class="t">'+esc(t.title)+'</div><p>'+esc(t.detail)+'</p><ul>'+t.src.map(s=>'<li>'+(s.url?'<a href="'+esc(s.url)+'" target="_blank" rel="noopener noreferrer">'+esc(s.label)+'</a>':esc(s.label))+'</li>').join('')+'</ul></div>';}
 const AF=n=>encodeURIComponent(n);
+// A school's "checked" field (YYYY-MM) is when it was last researched. Without one, it was December 2026.
+const lastChecked=d=>{const [y,m]=(d.checked||'2026-12').split('-');return new Date(y,m-1,1).toLocaleDateString('en-US',{month:'long',year:'numeric'})};
 function exportLines(d){
   const L=[];const w=d.w?'https://'+d.w.replace(/^https?:\/\//,''):'';
-  L.push('# '+d.n,'',d.c+', '+d.s+(d.sys?' | System: '+d.sys:'')+' | '+({public:'Public',private:'Private nonprofit',forprofit:'Private for-profit'})[d.ctl],'','Record exported '+new Date().toISOString().slice(0,10)+' from the Palestine Divestment Map'+(UPDATED?' (data updated '+UPDATED+')':'')+'. Status: '+({pilot:'researched',awards:'partly checked',queued:'not yet researched'})[d.rs]+(d.closed?'. '+closedTxt(d)+', not counted on the map':'')+'. A missing item means not found or not checked, never clear.','');
+  L.push('# '+d.n,'',d.c+', '+d.s+(d.sys?' | System: '+d.sys:'')+' | '+({public:'Public',private:'Private nonprofit',forprofit:'Private for-profit'})[d.ctl],'','Record exported '+new Date().toISOString().slice(0,10)+' from the Palestine Divestment Map'+(UPDATED?' (data updated '+UPDATED+')':'')+'. Status: '+({pilot:'researched',awards:'partly checked',queued:'not yet researched'})[d.rs]+(d.st==='queued'?'':'. Last checked: '+lastChecked(d))+(d.closed?'. '+closedTxt(d)+', not counted on the map':'')+'. A missing item means not found or not checked, never clear.','');
   if(d.st!=='queued'){L.push('## Federal awards (USAspending.gov, FY2021-25)','',d.nomatch?d.nomatchWhy||'No awards found under this school\'s own name (not a finding of zero).':'DoD: '+money(d.dod)+' | DHS: '+money(d.dhs),'');
     const sub=Object.entries(d.sub||{});sub.forEach(([n,v])=>L.push('- '+n+': '+money(v)));
     if((d.rec||[]).length)L.push('','Matched recipient names (name-matched, may include affiliates): '+d.rec.join('; '));L.push('')}
@@ -915,7 +917,7 @@ function sheetHTML(d,o){
     :d.unreviewed?'Not yet researched by hand. This is not a finding of no ties.'
     :d.scope!=='full'?'Partly checked, no documented or reported ties so far. Not a clear result.'
     :'No documented or reported ties found in sources checked.';
-  let h='<div class="fsKick">Palestine Divestment Map · School fact sheet</div><h1>'+esc(d.n)+'</h1><p>'+esc(d.c)+', '+esc(d.s)+(d.sys?' · '+esc(d.sys):'')+(d.closed?' · '+esc(closedTxt(d)):'')+'</p><p><b>'+status+'</b></p>';
+  let h='<div class="fsKick">Palestine Divestment Map · School fact sheet</div><h1>'+esc(d.n)+'</h1><p>'+esc(d.c)+', '+esc(d.s)+(d.sys?' · '+esc(d.sys):'')+(d.closed?' · '+esc(closedTxt(d)):'')+(d.st==='queued'?'':' · Last checked '+lastChecked(d))+'</p><p><b>'+status+'</b></p>';
   if(d.nomatchWhy)h+='<p>'+esc(d.nomatchWhy)+'</p>';
   if(d.st!=='queued'&&!d.nomatch)h+='<p>Federal awards, FY2021-25 (USAspending.gov): DoD '+money(d.dod)+', DHS '+money(d.dhs)+'.</p>';
   h+='<div class="fsBody'+(o.cols>1?' two':'')+'">';
@@ -962,9 +964,8 @@ function bindExport(d){const b=$('#exCopy'),c=$('#exDl'),sh=$('#shareBtn'),cmp=$
   if(cmp)cmp.onclick=()=>toggleCompare(d.id);
   if(sh)sh.onclick=async()=>{
     const url=location.origin+location.pathname+'#school-'+d.id;
-    const summary=d.n+' ('+d.c+', '+d.s+'): '+tipSummary(d)+'. '+url;
-    if(navigator.share){try{await navigator.share({title:d.n,text:summary,url});return}catch(e){if(e&&e.name==='AbortError')return}}
-    try{await navigator.clipboard.writeText(summary);sh.textContent='Link copied'}catch(e){sh.textContent='Copy failed'}
+    if(navigator.share){try{await navigator.share({url});return}catch(e){if(e&&e.name==='AbortError')return}}
+    try{await navigator.clipboard.writeText(url);sh.textContent='Link copied'}catch(e){sh.textContent='Copy failed'}
     setTimeout(()=>sh.textContent='Share',1500)};
   b.onclick=async()=>{try{await navigator.clipboard.writeText(exportMD(d));b.textContent='Copied'}catch(e){b.textContent='Copy failed'}setTimeout(()=>b.textContent='Copy record',1500)};
   c.onclick=async()=>{c.disabled=true;c.textContent='Building…';
@@ -1003,13 +1004,17 @@ function loadFull(){
     renderStats();renderChips();applyFilters();
   }).catch(e=>{fullLoad=null;throw e}));
 }
+function noTiesHTML(d){
+  const part=d.unreviewed||d.lite||d.chk==='partial'||d.scope!=='full';
+  return '<div class="noties"><b>'+(d.unreviewed?'Not yet researched by hand':d.hasLead?'No confirmed ties found':'No ties found')+'</b><p>This does not mean there are no ties. '+(part?'This school has only been partly checked.':'We may have missed one, or it may not be public.')+'</p><a class="btn" href="'+suggestTieHref(d)+'" target="_blank" rel="noopener">Suggest a tie</a></div>';
+}
 function panel(d){
   clearSheet();
   const P=$('#panel');
   if(d&&!isFull){P.innerHTML='<button class="pclose" id="pclose" aria-label="Close details">×</button><h2>'+esc(d.n)+'</h2><p class="empty" style="min-height:70vh">Loading record…</p>';
     loadFull().then(()=>{if(state.sel===d.id)panel(d)},()=>{if(state.sel===d.id)P.querySelector('.empty').textContent="Couldn't load the record. Close this and try again."});return}
-  if(!d){P.innerHTML='<button class="pclose" id="pclose" aria-label="Close details">×</button><h4>School detail</h4><p class="empty">Select a dot on the map or search for a school. Larger dots received more Department of Defense funding. Gray dots are partly checked or not yet researched, and neither is a clear result.</p><p class="small">'+OPEN.filter(x=>x.st==='pilot').length+' of '+OPEN.length+' open 4-year schools researched by hand; '+OPEN.filter(x=>x.lite).length+' more are partly checked and '+OPEN.filter(x=>x.rs==='queued').length+' are not yet researched.</p>';return}
-  let h='<button class="pclose" id="pclose" aria-label="Close details">×</button><h2>'+esc(d.n)+'</h2><div class="meta">'+esc(d.c)+', '+esc(d.s)+(d.sys?' · '+esc(d.sys):'')+(d.r1?' · research university':'')+'</div>';
+  if(!d){P.innerHTML='<button class="pclose" id="pclose" aria-label="Close details">×</button><h4>School detail</h4><p class="empty">Select a dot on the map or search for a school. Larger dots received more Department of Defense funding. Gray dots are partly checked, which is not a clear result.</p><p class="small">'+OPEN.filter(x=>x.st==='pilot').length+' of '+OPEN.length+' open 4-year schools researched by hand; '+OPEN.filter(x=>x.st==='awards').length+' more are partly checked.</p>';return}
+  let h='<button class="pclose" id="pclose" aria-label="Close details">×</button><h2>'+esc(d.n)+'</h2><div class="meta">'+esc(d.c)+', '+esc(d.s)+(d.sys?' · '+esc(d.sys):'')+(d.r1?' · research university':'')+(d.st==='queued'?'':'<br>Last checked: '+lastChecked(d))+'</div>';
   h+='<div class="actions"><button class="btn" id="factBtn">Print fact sheet</button><button class="btn" id="exDl">Download .docx</button><button class="btn" id="shareBtn">Share</button></div>';
   if(d.closed){const cs=(d.closed.src||[])[0];h+='<div><span class="badge sum closed">'+esc(closedTxt(d))+'</span></div><p class="small" style="margin-top:0">This school has closed, so it is left out of the map\'s counts. Its record stays here for reference.'+(cs&&cs.url?' Source: <a href="'+esc(cs.url)+'" target="_blank" rel="noopener noreferrer">'+esc(cs.label)+'</a>.':'')+'</p>';}
   if(d.st==='queued'){
@@ -1018,14 +1023,14 @@ function panel(d){
      '<p class="none" style="margin-top:12px">'+(cc.length?'Only the categories above have been checked for this school; the rest have not been researched, so a missing tie there is not a finding.':'No research has been done on this school. The map shows nothing here because nothing has been checked, so do not read it as no ties.')+'</p>'+(d.w?'<p><a href="https://'+esc(d.w.replace(/^https?:\/\//,''))+'" target="_blank" rel="noopener noreferrer">School website</a></p>':'')+'<p class="small"><a href="'+notifyHref(d)+'">Email me when this school is researched</a></p>';
     h+=categoriesHTML(d);
     P.innerHTML=h+panelFooter(d);bindExport(d);return}
-  h+='<span class="badge sum '+(d.nc?'hit':d.unreviewed?'':d.lite||d.chk==='partial'?'pt':'ok')+'">'+(d.nc?'⚠ '+d.nc+' tie type'+(d.nc>1?'s':'')+' found':d.unreviewed?'Not yet researched by hand':d.lite||d.chk==='partial'?'◐ Partly checked, nothing found so far':'✓ No ties found in sources checked')+'</span>';
+  h+=d.nc?'<span class="badge sum hit">⚠ '+d.nc+' tie type'+(d.nc>1?'s':'')+' found</span>':noTiesHTML(d);
   if(d.nomatch){h+='<p class="none" style="margin-top:14px">'+esc(d.nomatchWhy||'No federal awards were found under this school\'s own name. Its awards may be filed under a system office or research foundation, so the DoD figure is unknown rather than zero.')+'</p>';}
   else{h+='<div class="metrics"><div class="metric"><b>'+money(d.dod)+'</b><span>DoD awards, FY2021-25</span></div><div class="metric"><b>'+money(d.dhs)+'</b><span>DHS awards, FY2021-25</span></div></div>';
   const sub=Object.entries(d.sub||{}),mx=Math.max(1,...sub.map(x=>x[1]));
   if(sub.length) h+='<div class="bars">'+sub.map(([n,v])=>'<div class="bar"><span>'+esc(n.replace('Department of the ','').replace('Defense Advanced Research Projects Agency','DARPA'))+'</span><em>'+money(v)+'</em></div><div class="bar" style="margin-top:-3px"><div><i style="width:'+(100*v/mx)+'%"></i></div><span></span></div>').join('')+'</div>';
   }
   if(!d.nomatch)h+='<div class="small" style="margin-top:4px">Matched recipients: '+esc((d.rec||[]).join('; '))+'. Totals are name-matched and may include affiliated entities or miss research foundations.</div>';
-  if(d.st==='awards'){h+=bbHTML(d)+'<p class="none" style="margin-top:14px">'+(d.lite?'Partly checked. ':'')+'This school was checked in every systematic category sweep below (web search across the full ~2,821-school dataset), but has not had the full hand review (full governing-board roster, etc.) that "researched" schools get. A missing tie in a category means none was found in that sweep, not that it was skipped.</p>'+(d.w?'<p><a href="https://'+esc(d.w.replace(/^https?:\/\//,''))+'" target="_blank" rel="noopener noreferrer">School website</a></p>':'');h+=categoriesHTML(d);P.innerHTML=h+'<div class="small">Source: USAspending.gov.'+(UPDATED?' Last updated '+UPDATED+'.':'')+'</div>'+panelFooter(d);bindExport(d);return}
+  if(d.st==='awards'){h+=bbHTML(d)+'<p class="none" style="margin-top:14px">'+(d.unreviewed?'Partly checked. This school has not had a hand review or every category search, so a missing tie in a category is not a finding.':'Partly checked. This school was checked in every systematic category sweep below (web search across the full ~2,821-school dataset), but has not had the full hand review (full governing-board roster, etc.) that "researched" schools get. A missing tie in a category means none was found in that sweep, not that it was skipped.')+'</p>'+(d.w?'<p><a href="https://'+esc(d.w.replace(/^https?:\/\//,''))+'" target="_blank" rel="noopener noreferrer">School website</a></p>':'');h+=categoriesHTML(d);P.innerHTML=h+'<div class="small">Source: USAspending.gov.'+(UPDATED?' Last updated '+UPDATED+'.':'')+'</div>'+panelFooter(d);bindExport(d);return}
   h+=bbHTML(d);
   h+=categoriesHTML(d);
   h+='<div class="small">Source: USAspending.gov for award totals; each tie lists its own sources.'+(UPDATED?' Last updated '+UPDATED+'.':'')+'</div>';
@@ -1048,8 +1053,76 @@ function select(id){state.sel=id;const d=byId[id];
 // filters ui
 (function(){const sts=[...new Set(DATA.map(d=>d.s))].sort((a,b)=>(SN[a]||a).localeCompare(SN[b]||b));
   $('#fSt').innerHTML+=sts.map(s=>{const all=OPEN.filter(d=>d.s===s),rn=all.filter(d=>d.st==='pilot').length,pct=all.length?Math.round(100*rn/all.length):0;return '<option value="'+s+'">'+esc(SN[s]||s)+' — '+pct+'% researched</option>'}).join('');
-  const sy=[...new Set(DATA.map(d=>d.sys).filter(Boolean))].sort();
-  $('#fSys').innerHTML+=sy.map(s=>'<option>'+esc(s)+'</option>').join('');
+  // Only real university systems go in the dropdown; other sys values are single schools or companies. '' = show as is.
+  const SYS={'Alamo Colleges':'',
+  'Arizona Board of Regents':'Arizona Board of Regents universities',
+  'Arkansas State University System':'',
+  'California Community College System':'',
+  'City University of New York':'',
+  'Colorado Community College System':'',
+  'Colorado State University System':'',
+  'Concordia University System':'',
+  'Connecticut State Colleges and Universities':'',
+  'Delaware Technical and Community Colleges':'',
+  'Kansas State University System':'Kansas Board of Regents universities',
+  'Los Angeles Community College District':'',
+  'Louisiana State University System':'',
+  'Maricopa Community College District':'',
+  'Minnesota State Colleges and Universities':'',
+  'Mississippi Institutions of Higher Learning':'',
+  'Montana University System':'',
+  'National University System':'',
+  'Nebraska State College System':'',
+  'Nevada System of Higher Education':'',
+  'New Mexico State University System':'',
+  'North Dakota University System':'',
+  'Oklahoma State System of Higher Education':'',
+  'Pennsylvania State System of Higher Education':'',
+  'Regional University System of Oklahoma':'',
+  'San Mateo County Community College District':'',
+  'Sistema Universitario Ana G. Mendez':'',
+  'South Carolina Technical College System':'',
+  'South Dakota Board of Regents':'South Dakota Board of Regents universities',
+  'Southern University System':'',
+  'St Louis Community College District':'',
+  'State University System of Florida':'',
+  'State University of New York System':'',
+  'Texas A&M University System':'',
+  'Texas State University System':'',
+  'Texas Tech University System':'',
+  'The University System of Ohio':'University System of Ohio',
+  'The University of Alabama System':'University of Alabama System',
+  'The University of Louisiana System':'University of Louisiana System',
+  'The University of Tennessee System':'University of Tennessee System',
+  'The University of Texas System':'University of Texas System',
+  'Touro University System':'',
+  'University System of Georgia':'',
+  'University System of Maryland':'',
+  'University System of New Hampshire':'',
+  'University of Alaska System of Higher Education':'',
+  'University of Arkansas System':'',
+  'University of California':'University of California System',
+  'University of Colorado':'University of Colorado System',
+  'University of Hawaii Board of Regents':'University of Hawaii System',
+  'University of Houston System':'',
+  'University of Illinois Board of Trustees':'University of Illinois System',
+  'University of Maine System':'',
+  'University of Massachusetts':'University of Massachusetts System',
+  'University of Minnesota':'University of Minnesota System',
+  'University of Missouri System':'',
+  'University of Nebraska':'University of Nebraska System',
+  'University of North Carolina':'University of North Carolina System',
+  'University of North Texas System':'',
+  'University of Puerto Rico':'University of Puerto Rico System',
+  'University of South Carolina':'University of South Carolina System',
+  'University of Wisconsin System':'',
+  'Utah System of Higher Education':'',
+  'Vermont State Colleges':'',
+  'Washington State Board for Community and Technical Colleges':'',
+  'West Virginia Higher Education Policy Commission':'West Virginia public colleges',
+  'Wisconsin Technical College System':''};
+  const sy=[...new Set(DATA.map(d=>d.sys).filter(s=>s in SYS))].map(v=>[v,SYS[v]||v]).sort((a,b)=>a[1].localeCompare(b[1]));
+  $('#fSys').innerHTML+=sy.map(([v,n])=>'<option value="'+esc(v)+'">'+esc(n)+'</option>').join('');
   const bind=(id,k)=>$(id).onchange=e=>{state.f[k]=e.target.value;applyFilters()};
   $('#fSt').onchange=e=>{state.f.st=e.target.value;applyFilters();zoomToState(e.target.value)};
   bind('#fSys','sys');
@@ -1200,7 +1273,7 @@ function contactLinks(){const gh='https://github.com/zyadkhan05/zyadkhan05.githu
 $('#about').onclick=()=>{const m=$('#modal');$('#methodBody').innerHTML=`<h2>Method and sources</h2>
 <div class="mcols">
 <h3>Coverage</h3><div>${statsHTML()}</div>
-<p>This map covers the ${DATA.length} public, private nonprofit and private for-profit four-year, degree-granting US institutions (${DATA.filter(d=>d.ctl==='private').length} nonprofit, ${DATA.filter(d=>d.ctl==='forprofit').length} for-profit) in the federal IPEDS directory (2023). ${DATA.length-OPEN.length} of them have closed since and are marked closed and left out of the counts. Of the ${OPEN.length} still open, ${OPEN.filter(d=>d.st==='pilot').length} have been researched by hand, ${OPEN.filter(d=>d.lite).length} more have had a lighter review and are marked partly checked, and ${OPEN.filter(d=>d.rs==='queued').length} have not been researched by hand. A school marked partly checked had part of its review done, often a board reviewed by names only, so nothing found there is not a clear result. All 50 states have award data; hand research went region by region and is deepest at research universities. Every tie on the map links to its sources.</p>
+<p>This map covers the ${DATA.length} public, private nonprofit and private for-profit four-year, degree-granting US institutions (${DATA.filter(d=>d.ctl==='private').length} nonprofit, ${DATA.filter(d=>d.ctl==='forprofit').length} for-profit) in the federal IPEDS directory (2023). ${DATA.length-OPEN.length} of them have closed since and are marked closed and left out of the counts. Of the ${OPEN.length} still open, ${OPEN.filter(d=>d.st==='pilot').length} have been researched by hand and ${OPEN.filter(d=>d.st==='awards').length} more are marked partly checked. A school marked partly checked had part of its review done, often a board reviewed by names only, so nothing found there is not a clear result. All 50 states have award data; hand research went region by region and is deepest at research universities. Every tie on the map links to its sources.</p>
 <h3>Evidence tiers</h3><dl>
 <dt>Documented</dt><dd>A primary source we read: a government database, a DoD list, or the university's own statement.</dd>
 <dt>Reported</dt><dd>Investigative or press reporting that cites records (audits, contracts, filings) we did not retrieve ourselves.</dd>
@@ -1214,7 +1287,7 @@ $('#about').onclick=()=>{const m=$('#modal');$('#methodBody').innerHTML=`<h2>Met
 <li>Campus, tech, police, grants and lobbying: a search of every school for israeli weapons-firm recruiting and school-backed trips, cloud and AI services from tech firms (email and office software alone do not count), Project Nimbus and similar contracts, police exchanges and ICE agreements, Fulbright, BSF, BIRD and BARD grants, and school-paid lobbying or PR.</li>
 <li>A tie can sit in more than one category. Utility executives on boards and Holy Land study trips count as ties. Shared ROTC programs are leads for now.</li></ul>
 <h3>Limits</h3><ul>
-<li>Gray means partly checked or not researched. "None found" means none found in the sources above and is not a clearance.</li>
+<li>Gray means partly checked. "None found" means none found in the sources above and is not a clearance.</li>
 <li>Award totals match on recipient name. They can include affiliated entities (for example a university health center) or miss separate research foundations. UC and Wisconsin figures are by campus where the filer allows it, otherwise by system.</li>
 <li>Many tie sources are system-wide (for example the SUNY Research Foundation) and are marked as leads when the campus is unconfirmed.</li>
 <li>Territories are searchable but not drawn.</li></ul>
