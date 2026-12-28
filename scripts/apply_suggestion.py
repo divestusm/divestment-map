@@ -1,4 +1,4 @@
-"""Turn an approved 'Suggest a tie' issue into a new tie in the map data.
+"""Turn an approved 'Suggest a tie' or 'Add a school' issue into a change to the map data.
 Reads the issue body from ISSUE_BODY and writes DATA_PATH in place."""
 import json, os, re, sys
 from datetime import datetime
@@ -7,6 +7,9 @@ from school_names import SAME_NAME, norm, size_key, suggest
 
 CATS = {"mil", "imod", "inst", "money", "fossil", "campus", "tech", "police", "board", "govgrants", "lobbying"}
 TIERS = {"documented", "reported", "lead"}
+PACIFIC = {"AS", "FM", "GU", "MH", "MP", "PW"}   # these sit outside the usual US coordinates
+STATES = PACIFIC | set("AL AK AZ AR CA CO CT DE DC FL GA HI ID IL IN IA KS KY LA ME MD MA MI MN MS MO MT NE NV NH NJ NM NY NC ND OH OK OR PA RI SC SD TN TX UT VT VA WA WV WI WY PR VI".split())
+CONTROL = {"Public": "public", "Private nonprofit": "private", "Private for-profit": "forprofit"}
 
 def fields(body):
     out, key = {}, None
@@ -40,7 +43,7 @@ def no_school(name, data):
     exact = sorted((d for d in data if norm(d["n"]) == norm(name)),
                    key=lambda d: (d["id"] not in SAME_NAME, size_key(d)))
     hits = exact or suggest(name, data)
-    missing = "If your school isn't listed, it may not be on the map yet. This form can only add ties to schools already on it."
+    missing = "If your school isn't listed, it may not be on the map yet. Add it first with the \"Add a school\" form."
     if not hits:
         fail("No school on the map is close to that ID or name.",
              "Check the spelling or try the full name, then remove the `approved` label and add it again. " + missing)
@@ -51,9 +54,53 @@ def no_school(name, data):
          "then remove the `approved` label and add it again.\n\n"
          "For a different campus or school, use its full name or ID. " % (d["n"], d["c"], d["s"], d["id"]) + missing)
 
+def save(path, data):
+    with open(path, "w", encoding="utf-8") as fh:
+        fh.write("[\n" + ",\n".join(json.dumps(d, ensure_ascii=False) for d in data) + "\n]\n")
+
+def add_school(f, data, today):
+    """A school from the 'Add a school' form. It starts as not yet researched, with no ties."""
+    def line(label): return lc_israel(" ".join(f.get(label, "").split()))
+    name, city, system = line("School name"), line("City"), line("University system")
+    state, ctl = f.get("State", "").strip(), CONTROL.get(f.get("Control", "").strip())
+    web, sid = f.get("Website", "").strip(), f.get("NCES ID", "").strip()
+    if not name or not city: fail("School name and city are required.")
+    if len(name) > 120 or len(city) > 60 or len(system) > 80: fail("School name, city or system is too long.")
+    if state not in STATES: fail("Unknown state.")
+    if not ctl: fail("Unknown control type.")
+    if web and "://" not in web: web = "https://" + web
+    if not re.match(r"^https://[^\s<>\"']+\.[^\s<>\"']+$", web): fail("The website must be an https link.")
+    m = re.match(r"^\(?\s*(-?\d{1,2}(?:\.\d+)?)\s*,\s*(-?\d{1,3}(?:\.\d+)?)\s*\)?$", f.get("Campus location", "").strip())
+    if not m: fail("Campus location should be two numbers, like `38.9869, -76.9426`.")
+    lat, lon = round(float(m.group(1)), 4), round(float(m.group(2)), 4)
+    if not (-15 <= lat <= 72 and -180 <= lon <= 180 if state in PACIFIC else 17 <= lat <= 72 and -180 <= lon <= -64):
+        fail("That location is outside the state's part of the world. Latitude comes first, and longitude usually has a minus sign.")
+    if sid and not re.match(r"^\d{6}$", sid): fail("The NCES ID is six digits. Leave it blank if unsure.")
+    same = next((d for d in data if d["id"] == sid or (d["s"] == state and norm(d["n"]) == norm(name))), None)
+    if same:
+        fail("That school is already on the map: %s (%s, %s), School ID `%s`." % (same["n"], same["c"], same["s"], same["id"]),
+             "Use \"Suggest a tie\" to add to it.")
+    # Without an NCES ID, use a seven-digit number from the issue, which can't clash with a real one.
+    sid = sid or "9%06d" % int(os.environ["ISSUE_NUMBER"])
+    data.append({"id": sid, "n": name, "c": city, "s": state, "la": lat, "lo": lon, "w": web, "sys": system,
+                 "ctl": ctl, "r1": False, "st": "queued", "dod": 0, "dhs": 0, "cc": [], "ties": [],
+                 "bb": {"checked": False, "safe": True, "president": "", "src": "", "note": ""},
+                 "checked": today[:7]})
+    return name
+
 f = fields(os.environ["ISSUE_BODY"])
 path = os.environ.get("DATA_PATH", "schools.json")
 data = json.load(open(path, encoding="utf-8"))
+today = datetime.now(ZoneInfo("America/New_York")).date().isoformat()
+
+if "Campus location" in f and "Category" not in f:
+    name = add_school(f, data, today)
+    save(path, data)
+    if os.environ.get("GITHUB_OUTPUT"):
+        with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as fh:
+            fh.write("kind=school\n")
+    print("Added school", name)
+    sys.exit(0)
 
 sid, name = f.get("School ID", "").strip(), f.get("School name", "").strip()
 rec = None
@@ -87,7 +134,6 @@ if not src: fail("At least one source link is required.")
 if any(t["title"] == title for t in rec["ties"]):
     fail("This school already has a tie with that title.")
 # "added" puts the tie on the map's What's new list.
-today = datetime.now(ZoneInfo("America/New_York")).date().isoformat()
 rec["ties"].append({"cat": cat, "tier": tier, "title": title, "detail": detail, "src": src, "added": today})
 rec["checked"] = today[:7]   # the map's "Last checked" date
 cc = rec.setdefault("cc", [])
@@ -96,6 +142,5 @@ if cat not in cc:
 if cat == "board":
     rec["bb"]["safe"] = False
 
-with open(path, "w", encoding="utf-8") as fh:
-    fh.write("[\n" + ",\n".join(json.dumps(d, ensure_ascii=False) for d in data) + "\n]\n")
+save(path, data)
 print("Added", cat, "tie to", rec["n"])

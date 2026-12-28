@@ -91,6 +91,7 @@ header{position:fixed;top:14px;left:max(14px,env(safe-area-inset-left,0px));righ
 .results button:last-child{border-bottom:0}
 .results button:hover,.results button:focus-visible{background:var(--surface2)}
 .results small{color:var(--muted);white-space:nowrap}
+.results .addsch{display:block;padding:10px 13px;border-top:1px solid var(--line);font-size:13px}
 .btn{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:9px 14px;cursor:pointer;font-weight:500}
 .btn:hover{background:var(--surface2);border-color:var(--dim)}
 .rail,.panel{background:var(--surface);border:1px solid var(--line);padding:22px;padding-top:64px;overflow:auto;-webkit-overflow-scrolling:touch;position:fixed;top:14px;bottom:14px;width:440px;max-width:calc(100vw - 28px);border-radius:16px;z-index:40;box-shadow:0 20px 60px rgb(0 0 0/.35);transition:transform .32s cubic-bezier(.32,.72,0,1)}
@@ -408,10 +409,10 @@ svg{display:block;width:100%;height:100%}
         <div><span class="dot" style="background:var(--lead)"></span>1 tie type found</div>
         <div><span class="dot" style="background:var(--none)"></span>Checked, no ties found</div>
         <div><span class="dot ring"></span>Partly checked, nothing found so far</div>
-        <div><span class="dot" style="background:var(--queue)"></span>Partly checked (lighter review)</div>
+        <div><span class="dot" style="background:var(--queue)"></span>Partly checked (lighter review) or not yet researched</div>
         <div><span class="dot cl"></span>Closed school, not counted</div>
       </div>
-      <p class="small" style="margin-top:10px">Gray means a lighter review, not that the school is clear. A ring means the check is partial, such as a board reviewed by names only. Dot size follows DoD awards, FY2021-25.</p>
+      <p class="small" style="margin-top:10px">Gray means a lighter review or no research yet, not that the school is clear. A ring means the check is partial, such as a board reviewed by names only. Dot size follows DoD awards, FY2021-25.</p>
       <p class="small" style="margin-top:8px">A listing means we found a public source for a tie, not that the school or anyone named did anything wrong. Something wrong or out of date? Open the school and press Request a correction.</p>
     </div>
     <div class="introBanner" id="introBanner" hidden role="status">
@@ -603,12 +604,12 @@ let k=1,sizedK=1; // sizedK is the zoom level the dots were last sized for
 function pinClass(d){return 'pin'+(d.closed?' cl':d.chk==='ties'?'':d.st==='awards'?' a':d.st!=='pilot'?' q':d.chk==='partial'?' pt':'')+(d.id===state.sel?' sel':'')}
 const pins=g.selectAll('circle').data(pts,d=>d.id).join('circle')
  .attr('class',pinClass).attr('cx',d=>pos(d)?pos(d)[0]:0).attr('cy',d=>pos(d)?pos(d)[1]:0).attr('display',d=>pos(d)?null:'none')
- .attr('fill',colorOf).attr('r',rOf).attr('tabindex',d=>d.st!=='queued'?0:null).attr('role','button').attr('aria-label',d=>d.n+', '+d.s)
+ .attr('fill',colorOf).attr('r',rOf).attr('tabindex',0).attr('role','button').attr('aria-label',d=>d.n+', '+d.s)
  .on('click',(e,d)=>select(d.id)).on('keydown',(e,d)=>{if(e.key==='Enter')select(d.id)})
  .on('mousemove',(e,d)=>tip(e,d)).on('mouseleave',()=>$('#tip').hidden=true);
 function tipSummary(d){const s=tipCore(d);return d.closed?closedTxt(d).toLowerCase()+' · '+s:s}
 function tipCore(d){
-  if(d.st==='queued')return'not yet researched';
+  if(d.st==='queued'&&!(d.ties||[]).length)return'not yet researched';
   const n=(d.ties||[]).length;
   if(d.st!=='pilot'&&!n)return(d.lite?'partly checked · nothing found so far':'not yet researched by hand')+(d.nomatch?'':' · DoD '+money(d.dod));
   if(!n)return d.chk==='partial'?'partly checked · nothing found so far':'checked · no ties found';
@@ -854,9 +855,11 @@ function tieHTML(t){const T=TIER[t.tier];
 const AF=n=>encodeURIComponent(n);
 // A school's "checked" field (YYYY-MM) is when it was last researched. Without one, it was December 2026.
 const lastChecked=d=>{const [y,m]=(d.checked||'2026-12').split('-');return new Date(y,m-1,1).toLocaleDateString('en-US',{month:'long',year:'numeric'})};
+// A school added from the form has no research yet, so its date is when it was added.
+const dateLabel=d=>d.st==='queued'&&!(d.ties||[]).length?'Added':'Last checked';
 function exportLines(d){
   const L=[];const w=d.w?'https://'+d.w.replace(/^https?:\/\//,''):'';
-  L.push('# '+d.n,'',d.c+', '+d.s+(d.sys?' | System: '+d.sys:'')+' | '+({public:'Public',private:'Private nonprofit',forprofit:'Private for-profit'})[d.ctl],'','Record exported '+new Date().toISOString().slice(0,10)+' from the Palestine Divestment Map'+(UPDATED?' (data updated '+UPDATED+')':'')+'. Status: '+({pilot:'researched',awards:'partly checked',queued:'not yet researched'})[d.rs]+(d.st==='queued'?'':'. Last checked: '+lastChecked(d))+(d.closed?'. '+closedTxt(d)+', not counted on the map':'')+'. A missing item means not found or not checked, never clear.','');
+  L.push('# '+d.n,'',d.c+', '+d.s+(d.sys?' | System: '+d.sys:'')+' | '+({public:'Public',private:'Private nonprofit',forprofit:'Private for-profit'})[d.ctl],'','Record exported '+new Date().toISOString().slice(0,10)+' from the Palestine Divestment Map'+(UPDATED?' (data updated '+UPDATED+')':'')+'. Status: '+({pilot:'researched',awards:'partly checked',queued:'not yet researched'})[d.rs]+'. '+dateLabel(d)+': '+lastChecked(d)+(d.closed?'. '+closedTxt(d)+', not counted on the map':'')+'. A missing item means not found or not checked, never clear.','');
   if(d.st!=='queued'){L.push('## Federal awards (USAspending.gov, FY2021-25)','',d.nomatch?d.nomatchWhy||'No awards found under this school\'s own name (not a finding of zero).':'DoD: '+money(d.dod)+' | DHS: '+money(d.dhs),'');
     const sub=Object.entries(d.sub||{});sub.forEach(([n,v])=>L.push('- '+n+': '+money(v)));
     if((d.rec||[]).length)L.push('','Matched recipient names (name-matched, may include affiliates): '+d.rec.join('; '));L.push('')}
@@ -864,7 +867,7 @@ function exportLines(d){
     ts.sort((a,b)=>TIER[b.tier].r-TIER[a.tier].r).forEach(t=>{L.push('### ['+TIER[t.tier].n+'] '+t.title,'',t.detail,'','Sources:');t.src.forEach(s=>L.push('- '+s.label+(s.url?': '+s.url:' (no public link)')));L.push('')})});
   L.push('## Where to verify and dig further','',
    'These are search links, not confirmed matches to a specific entity. Check the legal name and EIN before relying on them.','',
-   '- NCES College Navigator: https://nces.ed.gov/collegenavigator/?id='+d.id,
+   ...(d.id.length===6?['- NCES College Navigator: https://nces.ed.gov/collegenavigator/?id='+d.id]:[]),
    '- ProPublica Nonprofit Explorer (990s), school: https://projects.propublica.org/nonprofits/search?q='+AF(d.n),
    '- ProPublica Nonprofit Explorer (990s, 990-T), foundation: https://projects.propublica.org/nonprofits/search?q='+AF(d.n+' foundation'),
    '- IRS Tax Exempt Organization Search: https://apps.irs.gov/app/eos/',
@@ -917,7 +920,7 @@ function sheetHTML(d,o){
     :d.unreviewed?'Not yet researched by hand. This is not a finding of no ties.'
     :d.scope!=='full'?'Partly checked, no documented or reported ties so far. Not a clear result.'
     :'No documented or reported ties found in sources checked.';
-  let h='<div class="fsKick">Palestine Divestment Map · School fact sheet</div><h1>'+esc(d.n)+'</h1><p>'+esc(d.c)+', '+esc(d.s)+(d.sys?' · '+esc(d.sys):'')+(d.closed?' · '+esc(closedTxt(d)):'')+(d.st==='queued'?'':' · Last checked '+lastChecked(d))+'</p><p><b>'+status+'</b></p>';
+  let h='<div class="fsKick">Palestine Divestment Map · School fact sheet</div><h1>'+esc(d.n)+'</h1><p>'+esc(d.c)+', '+esc(d.s)+(d.sys?' · '+esc(d.sys):'')+(d.closed?' · '+esc(closedTxt(d)):'')+' · '+dateLabel(d)+' '+lastChecked(d)+'</p><p><b>'+status+'</b></p>';
   if(d.nomatchWhy)h+='<p>'+esc(d.nomatchWhy)+'</p>';
   if(d.st!=='queued'&&!d.nomatch)h+='<p>Federal awards, FY2021-25 (USAspending.gov): DoD '+money(d.dod)+', DHS '+money(d.dhs)+'.</p>';
   h+='<div class="fsBody'+(o.cols>1?' two':'')+'">';
@@ -976,7 +979,7 @@ function categoriesHTML(d){
   let h='';
   CATS.forEach(c=>{const ts=(d.ties||[]).filter(t=>t.cat===c.k).sort((a,b)=>TIER[b.tier].r-TIER[a.tier].r);
     h+='<div class="cat"><h4><span>'+esc(c.n)+'</span><span>'+ts.length+'</span></h4>';
-    h+=ts.length?ts.map(tieHTML).join(''):'<div class="none">'+(c.k==='mil'&&d.dod>0?'DoD awards only, listed above. No UARC.':'None found. ')+'<br><span style="color:var(--dim)">'+esc(c.chk)+'</span></div>';
+    h+=ts.length?ts.map(tieHTML).join(''):'<div class="none">'+(d.st==='queued'?'Not researched.':(c.k==='mil'&&d.dod>0?'DoD awards only, listed above. No UARC.':'None found. ')+'<br><span style="color:var(--dim)">'+esc(c.chk)+'</span>')+'</div>';
     h+='</div>';});
   return h;
 }
@@ -1014,7 +1017,7 @@ function panel(d){
   if(d&&!isFull){P.innerHTML='<button class="pclose" id="pclose" aria-label="Close details">×</button><h2>'+esc(d.n)+'</h2><p class="empty" style="min-height:70vh">Loading record…</p>';
     loadFull().then(()=>{if(state.sel===d.id)panel(d)},()=>{if(state.sel===d.id)P.querySelector('.empty').textContent="Couldn't load the record. Close this and try again."});return}
   if(!d){P.innerHTML='<button class="pclose" id="pclose" aria-label="Close details">×</button><h4>School detail</h4><p class="empty">Select a dot on the map or search for a school. Larger dots received more Department of Defense funding. Gray dots are partly checked, which is not a clear result.</p><p class="small">'+OPEN.filter(x=>x.st==='pilot').length+' of '+OPEN.length+' open 4-year schools researched by hand; '+OPEN.filter(x=>x.st==='awards').length+' more are partly checked.</p>';return}
-  let h='<button class="pclose" id="pclose" aria-label="Close details">×</button><h2>'+esc(d.n)+'</h2><div class="meta">'+esc(d.c)+', '+esc(d.s)+(d.sys?' · '+esc(d.sys):'')+(d.r1?' · research university':'')+(d.st==='queued'?'':'<br>Last checked: '+lastChecked(d))+'</div>';
+  let h='<button class="pclose" id="pclose" aria-label="Close details">×</button><h2>'+esc(d.n)+'</h2><div class="meta">'+esc(d.c)+', '+esc(d.s)+(d.sys?' · '+esc(d.sys):'')+(d.r1?' · research university':'')+'<br>'+dateLabel(d)+': '+lastChecked(d)+'</div>';
   h+='<div class="actions"><button class="btn" id="factBtn">Print fact sheet</button><button class="btn" id="exDl">Download .docx</button><button class="btn" id="shareBtn">Share</button></div>';
   if(d.closed){const cs=(d.closed.src||[])[0];h+='<div><span class="badge sum closed">'+esc(closedTxt(d))+'</span></div><p class="small" style="margin-top:0">This school has closed, so it is left out of the map\'s counts. Its record stays here for reference.'+(cs&&cs.url?' Source: <a href="'+esc(cs.url)+'" target="_blank" rel="noopener noreferrer">'+esc(cs.label)+'</a>.':'')+'</p>';}
   if(d.st==='queued'){
@@ -1138,6 +1141,7 @@ const q=$('#q'),res=$('#res');
 q.addEventListener('input',()=>{const v=q.value.trim().toLowerCase();state.f.text=v.length>=2?v:'';applyFilters();if(v.length<2){res.hidden=true;return}
   const m=searchHits(v),typo=m.length&&!DATA.some(d=>hasText(d,v))&&!ALIASES[norm(v)]&&m[0].ini!==norm(v);
   res.innerHTML=(typo?'<div style="padding:10px 13px 2px" class="small">Did you mean</div>':'')+m.map(d=>'<button data-id="'+d.id+'"><span>'+esc(d.n)+'</span><small>'+esc(d.c)+', '+esc(d.s)+(d.st==='pilot'?' · researched':'')+'</small></button>').join('')||'<div style="padding:10px 12px" class="empty">No match</div>';
+  res.innerHTML+='<a class="addsch" href="https://github.com/zyadkhan05/zyadkhan05.github.io/issues/new?template=add-school.yml&school='+encodeURIComponent(q.value.trim())+'" target="_blank" rel="noopener">School not listed? Add it</a>';
   res.hidden=false;res.querySelectorAll('button').forEach(b=>b.onclick=()=>{select(b.dataset.id);res.hidden=true;q.value='';state.f.text='';applyFilters()});});
 q.addEventListener('keydown',e=>{if(e.key==='Enter'){const b=res.querySelector('button');if(b)b.click()}if(e.key==='Escape')res.hidden=true});
 document.addEventListener('click',e=>{if(!e.target.closest('.search'))res.hidden=true});
@@ -1219,9 +1223,8 @@ function openCompareView(){
   const sel=[...compareSet].map(id=>byId[id]).filter(Boolean);
   if(sel.length<2)return;
   const rows=CATS.map(c=>'<tr><th>'+esc(c.n)+'</th>'+sel.map(d=>{
-    if(d.st==='queued')return '<td class="small">Not researched</td>';
     const ts=(d.ties||[]).filter(t=>t.cat===c.k);
-    if(!ts.length)return '<td class="none">'+(d.unreviewed?'Not researched':d.lite?'None found so far':'None found')+'</td>';
+    if(!ts.length)return '<td class="none">'+(d.unreviewed||d.st==='queued'?'Not researched':d.lite?'None found so far':'None found')+'</td>';
     const best=ts.reduce((a,b)=>TIER[b.tier].r>TIER[a.tier].r?b:a);
     return '<td><span class="badge '+TIER[best.tier].c+'">'+TIER[best.tier].n+'</span><span class="cmpCount">'+ts.length+' tie'+(ts.length>1?'s':'')+'</span></td>';
   }).join('')+'</tr>').join('');
