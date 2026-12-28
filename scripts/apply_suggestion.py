@@ -89,6 +89,7 @@ if any(t["title"] == title for t in rec["ties"]):
 # "added" puts the tie on the map's What's new list.
 today = datetime.now(ZoneInfo("America/New_York")).date().isoformat()
 rec["ties"].append({"cat": cat, "tier": tier, "title": title, "detail": detail, "src": src, "added": today})
+rec["checked"] = today[:7]   # the map's "Last checked" date
 cc = rec.setdefault("cc", [])
 if cat not in cc:
     cc.append(cat)
