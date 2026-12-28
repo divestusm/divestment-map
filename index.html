@@ -962,9 +962,8 @@ function bindExport(d){const b=$('#exCopy'),c=$('#exDl'),sh=$('#shareBtn'),cmp=$
   if(cmp)cmp.onclick=()=>toggleCompare(d.id);
   if(sh)sh.onclick=async()=>{
     const url=location.origin+location.pathname+'#school-'+d.id;
-    const summary=d.n+' ('+d.c+', '+d.s+'): '+tipSummary(d)+'. '+url;
-    if(navigator.share){try{await navigator.share({title:d.n,text:summary,url});return}catch(e){if(e&&e.name==='AbortError')return}}
-    try{await navigator.clipboard.writeText(summary);sh.textContent='Link copied'}catch(e){sh.textContent='Copy failed'}
+    if(navigator.share){try{await navigator.share({url});return}catch(e){if(e&&e.name==='AbortError')return}}
+    try{await navigator.clipboard.writeText(url);sh.textContent='Link copied'}catch(e){sh.textContent='Copy failed'}
     setTimeout(()=>sh.textContent='Share',1500)};
   b.onclick=async()=>{try{await navigator.clipboard.writeText(exportMD(d));b.textContent='Copied'}catch(e){b.textContent='Copy failed'}setTimeout(()=>b.textContent='Copy record',1500)};
   c.onclick=async()=>{c.disabled=true;c.textContent='Building…';
