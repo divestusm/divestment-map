@@ -19,6 +19,10 @@ An interactive map of US four-year colleges and their ties to the occupation: we
 
 Something wrong or does not take a submission, please open an issue.
 
+## Adding a school
+
+If a school is missing, search for it on the map and press **School not listed? Add it**, or open a new issue with the "Add a school" form. A maintainer adds the `approved` label, which opens a pull request. The school goes live once that is merged, marked as not yet researched.
+
 ## Files
 
 - `index.html`: the map

@@ -12,7 +12,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Add the tie to the data
+      - name: Add the tie or school to the data
+        id: add
         env:
           ISSUE_BODY: ${{ github.event.issue.body }}
           ISSUE_NUMBER: ${{ github.event.issue.number }}
@@ -23,14 +24,17 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           ISSUE_NUMBER: ${{ github.event.issue.number }}
+          KIND: ${{ steps.add.outputs.kind || 'tie' }}
         run: |
+          check="Review the tie and its sources before merging."
+          if [ "$KIND" = school ]; then check="Before merging, check that the school isn't already listed under another name and that its location is right."; fi
           branch="suggestion-$ISSUE_NUMBER"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git checkout -b "$branch"
-          git commit -am "Add suggested tie from issue #$ISSUE_NUMBER"
+          git commit -am "Add suggested $KIND from issue #$ISSUE_NUMBER"
           git push -u origin "$branch"
-          gh pr create --title "Add suggested tie from issue #$ISSUE_NUMBER" --body "Closes #$ISSUE_NUMBER. Review the tie and its sources before merging."
+          gh pr create --title "Add suggested $KIND from issue #$ISSUE_NUMBER" --body "Closes #$ISSUE_NUMBER. $check"
       - name: Report a problem on the issue
         if: failure()
         env:

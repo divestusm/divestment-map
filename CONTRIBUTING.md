@@ -5,6 +5,13 @@
 3. A maintainer reviews the issue. Adding the `approved` label makes a GitHub Action add the tie to `schools.json` and open a pull request.
 4. The tie goes live once that pull request is merged.
 
+# Adding a school
+
+1. Search for the school on the map and press **School not listed? Add it**, or open a new issue with the "Add a school" form.
+2. Give its name, city, state, control, website and campus location.
+3. A maintainer reviews the issue and adds the `approved` label, which opens a pull request.
+4. The school goes live once that pull request is merged. It shows as not yet researched until ties are suggested.
+
 # Requesting a correction
 
 A listing means we found a public source for a tie, not that the school or anyone named did anything wrong. If a listing is wrong, out of date or not backed by its source:
