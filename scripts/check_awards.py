@@ -1,0 +1,150 @@
+"""Check the map's Department of Defense and Homeland Security award totals against USAspending.gov.
+
+Reads schools.json, asks the public USAspending API for FY2021-25 obligations for each school's
+matched recipient names, and writes results.csv and results.json into OUT (default award-check/).
+It changes nothing on the map.
+"""
+import csv, json, os, re, sys, time, urllib.error, urllib.request
+from concurrent.futures import ThreadPoolExecutor
+
+API = os.environ.get("API", "https://api.usaspending.gov/api/v2")
+OUT = os.environ.get("OUT", "award-check")
+PERIOD = [{"start_date": "2020-10-01", "end_date": "2025-09-30"}]
+AGENCY = {"dod": "Department of Defense", "dhs": "Department of Homeland Security"}
+
+
+def post(path, body, tries=5):
+    data = json.dumps(body).encode()
+    for attempt in range(tries):
+        req = urllib.request.Request(API + path, data, {"Content-Type": "application/json", "User-Agent": "award-check"})
+        try:
+            with urllib.request.urlopen(req, timeout=90) as r:
+                return json.load(r)
+        except urllib.error.HTTPError as e:
+            if e.code not in (429, 500, 502, 503, 504) or attempt == tries - 1:
+                raise RuntimeError("%s %s: %s" % (e.code, path, e.read().decode(errors="replace")[:300]))
+        except (urllib.error.URLError, TimeoutError, ConnectionError) as e:
+            if attempt == tries - 1:
+                raise RuntimeError("%s: %s" % (path, e))
+        time.sleep(3 * 2 ** attempt)
+
+
+def category(kind, filters):
+    rows, page = [], 1
+    while True:
+        r = post("/search/spending_by_category/%s/" % kind, {"filters": filters, "limit": 100, "page": page})
+        rows += r["results"]
+        if not r["page_metadata"].get("hasNext") or page >= 20:
+            return rows
+        page += 1
+
+
+def key(name):
+    """A recipient name with case, punctuation and a leading or trailing "the" removed."""
+    words = re.sub(r"[^A-Z0-9&]+", " ", name.upper()).split()
+    if words[:1] == ["THE"]:
+        words = words[1:]
+    if words[-1:] == ["THE"]:
+        words = words[:-1]
+    return " ".join(words)
+
+
+def names_for(school):
+    """The recipient names the map matched. Notes in brackets are not names."""
+    names = [n for n in school.get("rec") or [] if not n.startswith("(")]
+    names = [re.sub(r"\s*\((system-wide|includes)[^)]*\)\s*$", "", n, flags=re.I) for n in names]
+    if not names:
+        names = [re.sub(r"-Main Campus$", "", school["n"])]
+    return names
+
+
+cache = {}
+
+
+def recipients(agency, name):
+    k = (agency, key(name))
+    if k not in cache:
+        rows = category("recipient", {"time_period": PERIOD, "recipient_search_text": [name],
+                                      "agencies": [{"type": "awarding", "tier": "toptier", "name": AGENCY[agency]}]})
+        cache[k] = [r for r in rows if key(r.get("name") or "") == key(name)]
+    return cache[k]
+
+
+def branches(recipient_id):
+    rows = category("awarding_subagency", {"time_period": PERIOD, "recipient_id": recipient_id,
+                                           "agencies": [{"type": "awarding", "tier": "toptier", "name": AGENCY["dod"]}]})
+    return {r["name"]: r["amount"] for r in rows}
+
+
+def same(a, b):
+    return abs(a - b) <= max(0.15, 0.02 * abs(a))
+
+
+def check(school):
+    out = {"id": school["id"], "school": school["n"], "state": school["s"], "names": names_for(school),
+           "map_dod": school.get("dod") or 0, "map_dhs": school.get("dhs") or 0, "links": [], "error": ""}
+    try:
+        ids = {}
+        for agency in AGENCY:
+            total = 0.0
+            seen = set()
+            for name in out["names"]:
+                for r in recipients(agency, name):
+                    rid = r.get("recipient_id") or (r.get("name"), r.get("code"))
+                    if rid in seen:
+                        continue
+                    seen.add(rid)
+                    total += r.get("amount") or 0
+                    if r.get("recipient_id"):
+                        ids[r["recipient_id"]] = r["name"]
+            out["found_" + agency] = round(total / 1e6, 1)
+        out["links"] = [{"name": n, "url": "https://www.usaspending.gov/recipient/%s/latest" % i} for i, n in ids.items()]
+        sub = {}
+        for i in ids:
+            for branch, amount in branches(i).items():
+                sub[branch] = sub.get(branch, 0) + amount
+        out["found_sub"] = {b: round(v / 1e6, 1) for b, v in sorted(sub.items(), key=lambda x: -x[1])}
+        ok = same(out["map_dod"], out["found_dod"]) and same(out["map_dhs"], out["found_dhs"])
+        out["status"] = "match" if ok else "differs"
+    except Exception as e:  # one school failing must not lose the rest
+        out["status"], out["error"] = "error", str(e)[:300]
+    return out
+
+
+def main():
+    schools = [s for s in json.load(open("schools.json", encoding="utf-8"))
+               if s.get("st") != "queued" and not s.get("nomatch")]
+    if os.environ.get("LIMIT"):
+        schools = schools[:int(os.environ["LIMIT"])]
+    # Fail at once, with the reason, if the site cannot be reached or has changed.
+    category("recipient", {"time_period": PERIOD, "recipient_search_text": ["Massachusetts Institute of Technology"],
+                           "agencies": [{"type": "awarding", "tier": "toptier", "name": AGENCY["dod"]}]})
+    print("checking %d schools" % len(schools), flush=True)
+    results = []
+    with ThreadPoolExecutor(4) as pool:
+        for r in pool.map(check, schools):
+            results.append(r)
+            if len(results) % 100 == 0:
+                print(len(results), "done", flush=True)
+    os.makedirs(OUT, exist_ok=True)
+    with open(os.path.join(OUT, "results.json"), "w", encoding="utf-8") as f:
+        json.dump(results, f, ensure_ascii=False, indent=1)
+    with open(os.path.join(OUT, "results.csv"), "w", encoding="utf-8", newline="") as f:
+        w = csv.writer(f)
+        w.writerow(["id", "school", "state", "status", "DoD on map ($M)", "DoD found ($M)",
+                    "DHS on map ($M)", "DHS found ($M)", "USAspending pages", "error"])
+        for r in results:
+            w.writerow([r["id"], r["school"], r["state"], r["status"], r["map_dod"], r.get("found_dod", ""),
+                        r["map_dhs"], r.get("found_dhs", ""), " ".join(x["url"] for x in r["links"]), r["error"]])
+    count = {s: sum(r["status"] == s for r in results) for s in ("match", "differs", "error")}
+    line = "%d schools: %d match, %d differ, %d errors" % (len(results), count["match"], count["differs"], count["error"])
+    print(line)
+    if os.environ.get("GITHUB_STEP_SUMMARY"):
+        with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as f:
+            f.write(line + "\n")
+    if count["error"] == len(results):
+        sys.exit("every school failed: " + results[0]["error"])
+
+
+if __name__ == "__main__":
+    main()
