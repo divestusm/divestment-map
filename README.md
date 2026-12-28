@@ -22,6 +22,6 @@ Something wrong or does not take a submission, please open an issue.
 ## Files
 
 - `index.html`: the map
-- `schools.json`: one school per line. When a school is researched again, set `"checked": "YYYY-MM"` on it to update its "Last checked" date (without it, the map shows December 2026)
+- `schools.json`: one school per line. A school's "Last checked" date updates by itself when a suggested tie is added or a tie is removed. After other research, set `"checked": "YYYY-MM"` on the school (without it, the map shows December 2026)
 - `map.json`: `schools.json` without the long text, so the map loads fast. Don't edit it; a GitHub Action rebuilds it when `schools.json` changes (or run `python3 scripts/build_map.py`)
 - `states.json`: state shapes
