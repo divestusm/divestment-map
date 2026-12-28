@@ -99,7 +99,12 @@ header{position:fixed;top:14px;left:max(14px,env(safe-area-inset-left,0px));righ
 .rail.open{transform:translateX(0)}
 .panel.open{transform:translateX(0)}
 .pclose{display:flex;align-items:center;justify-content:center;position:absolute;top:18px;right:18px;width:42px;height:42px;border-radius:999px;background:var(--surface2);border:1px solid var(--line);font-size:22px;font-weight:600;line-height:1;cursor:pointer;color:inherit;z-index:2}
-.rail .pclose{position:sticky;top:-46px;margin:-46px -4px 4px auto} /* stays put while the filters scroll */
+/* close buttons stay in view while their window scrolls; the margins keep their spot and take no room.
+   right:auto matters: .pclose's right offset would otherwise push a sticky button inward */
+.rail .pclose,.panel .pclose{position:sticky;top:-46px;right:auto;margin:-46px -4px 4px auto}
+.modal .sheet .pclose{position:sticky;top:0;right:auto;z-index:5;flex-shrink:0;margin:-4px -4px -38px auto}
+@media (max-width:980px){.rail .pclose,.panel .pclose{top:-14px;margin:-14px -6px -32px auto}.modal .sheet .pclose{margin:-4px -4px -42px auto}}
+@media (max-width:640px){.modal .sheet .pclose{margin:-2px -2px -44px auto}}
 .sheetbd{display:block;position:fixed;inset:0;background:rgb(0 0 0/.4);z-index:39;opacity:0;pointer-events:none;transition:opacity .25s}
 .sheetbd.open{opacity:1;pointer-events:auto}
 @media (min-width:981px){.sheetbd.open{pointer-events:none}} /* on wide screens one click goes straight to another school */
@@ -322,7 +327,6 @@ svg{display:block;width:100%;height:100%}
   .rail.open,.panel.open{transform:translateY(0)}
   .rail::before,.panel::before{content:'';position:absolute;top:9px;left:50%;transform:translateX(-50%);width:38px;height:4px;border-radius:2px;background:var(--dim);opacity:.5}
   .pclose{top:12px;right:12px;width:46px;height:46px;font-size:24px}
-  .rail .pclose{top:-14px;margin:-14px -6px -32px auto}
   .panel h2{padding-right:58px}
   .panel h2{font-size:19px}
   #chips.chips{display:grid;grid-template-columns:1fr 1fr;gap:6px}
@@ -376,7 +380,7 @@ svg{display:block;width:100%;height:100%}
       <button class="fab reset" id="resetFab" aria-label="Reset all filters" hidden>Reset</button>
     </div>
     <aside class="rail" id="rail" aria-label="Filters">
-      <button class="pclose" id="railClose" aria-label="Close filters">✕</button>
+      <button class="pclose" id="railClose" aria-label="Close filters">×</button>
       <h3>Find schools</h3>
       <div class="ff">
         <label>State<select id="fSt"><option value="">All states</option></select></label>
