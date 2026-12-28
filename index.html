@@ -54,7 +54,7 @@ early.forEach(p=>p.catch(()=>{}));
 .skiplink:focus{top:10px}
 .embedOpen{display:none}
 body.embed .embedOpen{display:block;position:fixed;bottom:10px;right:10px;z-index:60;background:var(--surface);color:var(--fg);padding:6px 11px;border-radius:10px;font-size:11px;border:1px solid var(--line);text-decoration:none}
-body.embed header .brand span,body.embed #about,body.embed #addSchool,body.embed #theme{display:none}
+body.embed header .brand span,body.embed #about,body.embed #theme{display:none}
 body.embed .introBanner{display:none!important}
 html,body{height:100%;overflow:hidden}
 body{background:var(--bg);color:var(--fg);font-family:var(--f-body);font-size:14px;line-height:1.5;-webkit-tap-highlight-color:transparent}
@@ -148,7 +148,6 @@ svg{display:block;width:100%;height:100%}
 .fab.active .fdot{opacity:1;box-shadow:0 0 0 3px rgb(6 32 26/.18)}
 .fab.reset{background:var(--surface);color:var(--fg);border:1px solid var(--line);box-shadow:0 8px 22px rgb(0 0 0/.3);padding:13px 18px}
 .fab.reset:hover{background:var(--surface2)}
-a.fab{text-decoration:none}
 .legendBtn{position:fixed;top:calc(var(--headerH) + 28px);left:max(14px,env(safe-area-inset-left,0px));z-index:30;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:9px 14px;box-shadow:0 8px 24px rgb(0 0 0/.2);font-size:12.5px;font-weight:500;cursor:pointer;display:flex;align-items:center;gap:5px;color:inherit}
 .legendBtn:hover{background:var(--surface2)}
 .legendBtn .dot{width:9px;height:9px}
@@ -253,6 +252,8 @@ a.fab{text-decoration:none}
 .sheet{position:relative;background:var(--surface);border:1px solid var(--line);border-radius:16px;max-width:720px;width:100%;padding:24px;box-shadow:0 24px 64px rgb(0 0 0/.4)}
 .sheet .pclose{top:20px;right:20px}
 .listSheet{max-width:860px}
+.linkBtn{display:inline-flex;align-items:center;text-decoration:none;color:inherit}
+#listAdd{margin-left:auto}
 .tableWrap{max-height:60vh;overflow:auto;border:1px solid var(--line);border-radius:10px}
 #listView .sheet{max-width:clamp(960px,75vw,1500px)}
 @media (min-width:641px) and (min-height:640px){
@@ -316,11 +317,7 @@ a.fab{text-decoration:none}
   header #about,header #listBtn{display:none}
   #menuBtn{display:grid}
   body.embed #menuBtn{display:none}
-  .fabrow{left:max(10px,env(safe-area-inset-left,0px));right:76px;flex-wrap:wrap-reverse;pointer-events:none}
-  .fabrow>*{pointer-events:auto}
-}
-@media (max-width:420px){
-  body:has(#resetFab:not([hidden])) .introBanner{bottom:max(144px,calc(env(safe-area-inset-bottom,0px) + 140px))}
+  .fabrow{left:max(10px,env(safe-area-inset-left,0px))}
   .mbar{top:calc(var(--headerH) + 22px);right:max(10px,env(safe-area-inset-right,0px));padding:0;gap:6px;background:none;border:0;box-shadow:none}
   .mbar .seg,.mbar .jumpSel,.legendBtn{height:44px;border-radius:14px;box-shadow:0 8px 24px rgb(0 0 0/.2)}
   .mbar .seg{flex:none}
@@ -388,7 +385,6 @@ a.fab{text-decoration:none}
     <div class="fabrow">
       <button class="fab" id="filterToggle" aria-label="Open filters"><span class="fdot"></span>Filters</button>
       <button class="fab reset" id="resetFab" aria-label="Reset all filters" hidden>Reset</button>
-      <a class="fab reset" id="addSchool" href="https://github.com/zyadkhan05/zyadkhan05.github.io/issues/new?template=add-school.yml" target="_blank" rel="noopener">+ Add a school</a>
     </div>
     <aside class="rail" id="rail" aria-label="Filters">
       <button class="pclose" id="railClose" aria-label="Close filters">×</button>
@@ -475,6 +471,7 @@ a.fab{text-decoration:none}
       <option value="pilot">Researched</option>
       <option value="awards">Partly checked</option>
     </select>
+    <a class="btn linkBtn" id="listAdd" href="https://github.com/zyadkhan05/zyadkhan05.github.io/issues/new?template=add-school.yml" target="_blank" rel="noopener">Add a school</a>
   </div>
   <div id="cmpBar" hidden></div>
   <div id="lbBar" hidden></div>
@@ -1296,6 +1293,8 @@ $('#about').onclick=()=>{const m=$('#modal');$('#methodBody').innerHTML=`<h2>Met
 <div class="mcols">
 <h3>Coverage</h3><div>${statsHTML()}</div>
 <p>This map covers the ${DATA.length} public, private nonprofit and private for-profit four-year, degree-granting US institutions (${DATA.filter(d=>d.ctl==='private').length} nonprofit, ${DATA.filter(d=>d.ctl==='forprofit').length} for-profit) in the federal IPEDS directory (2023). ${DATA.length-OPEN.length} of them have closed since and are marked closed and left out of the counts. Of the ${OPEN.length} still open, ${OPEN.filter(d=>d.st==='pilot').length} have been researched by hand and ${OPEN.filter(d=>d.st==='awards').length} more are marked partly checked. A school marked partly checked had part of its review done, often a board reviewed by names only, so nothing found there is not a clear result. All 50 states have award data; hand research went region by region and is deepest at research universities. Every tie on the map links to its sources.</p>
+<h3>Add a school</h3><p>Is a four-year school missing? Send its details on GitHub, and it is reviewed before it goes on the map.</p>
+<p><a class="btn linkBtn" href="https://github.com/zyadkhan05/zyadkhan05.github.io/issues/new?template=add-school.yml" target="_blank" rel="noopener">Add a school</a></p>
 <h3>Evidence tiers</h3><dl>
 <dt>Documented</dt><dd>A primary source we read: a government database, a DoD list, or the university's own statement.</dd>
 <dt>Reported</dt><dd>Investigative or press reporting that cites records (audits, contracts, filings) we did not retrieve ourselves.</dd>
