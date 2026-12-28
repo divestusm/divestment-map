@@ -63,11 +63,11 @@ cache = {}
 
 
 def recipients(agency, name):
-    k = (agency, key(name))
+    k = (agency, name)
     if k not in cache:
         rows = category("recipient", {"time_period": PERIOD, "recipient_search_text": [name],
                                       "agencies": [{"type": "awarding", "tier": "toptier", "name": AGENCY[agency]}]})
-        cache[k] = [r for r in rows if key(r.get("name") or "") == key(name)]
+        cache[k] = rows
     return cache[k]
 
 
@@ -97,7 +97,22 @@ def candidates(school):
                 rid = r.get("recipient_id") or (r.get("name"), r.get("code"))
                 e = found.setdefault(rid, {"name": r.get("name"), "recipient_id": r.get("recipient_id"), "dod": 0, "dhs": 0, "searched": text})
                 e[agency] = round((r.get("amount") or 0) / 1e6, 2)
-    return sorted(found.values(), key=lambda e: -(e["dod"] + e["dhs"]))
+    rows = sorted(found.values(), key=lambda e: -(e["dod"] + e["dhs"]))
+    for e in rows[:25]:  # where each record is registered tells campuses with one name apart
+        if e["recipient_id"]:
+            e.update(place(e["recipient_id"]))
+    return rows
+
+
+def place(recipient_id):
+    try:
+        req = urllib.request.Request(API + "/recipient/%s/" % recipient_id, headers={"User-Agent": "award-check"})
+        with urllib.request.urlopen(req, timeout=90) as r:
+            x = json.load(r)
+        loc = x.get("location") or {}
+        return {"city": loc.get("city_name"), "in_state": loc.get("state_code"), "uei": x.get("uei")}
+    except Exception as e:
+        return {"place_error": str(e)[:100]}
 
 
 def check(school):
@@ -108,8 +123,10 @@ def check(school):
         for agency in AGENCY:
             total = 0.0
             seen = set()
-            for name in out["names"]:
-                for r in recipients(agency, name):
+            for name, text in [(n, t) for n in out["names"] for t in (n, key(n))]:
+                for r in recipients(agency, text):
+                    if key(r.get("name") or "") != key(name):
+                        continue
                     rid = r.get("recipient_id") or (r.get("name"), r.get("code"))
                     if rid in seen:
                         continue
