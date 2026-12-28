@@ -71,7 +71,7 @@ header{position:fixed;top:14px;left:max(14px,env(safe-area-inset-left,0px));righ
 .brand{display:flex;flex-direction:column;line-height:1.05;margin-right:auto}
 .whatsnewLink{background:none;border:0;padding:0;margin-top:3px;color:var(--focus);text-decoration:underline;font-size:10.5px;cursor:pointer;text-align:left;font:inherit;font-size:10.5px}
 .brand b{font-family:var(--f-display);font-weight:700;font-size:20px;letter-spacing:-.015em}
-.brand span em.flagN,#sub em.flagN{font-style:normal;color:#ff5a5a}
+.brand span em.flagN,#sub em.flagN{font-style:normal;color:#ff5a5a;white-space:nowrap}
 .brand span{font-family:var(--f-mono);font-size:10.5px;color:var(--muted);letter-spacing:.04em;text-transform:uppercase;margin-top:4px}
 .search{display:flex;align-items:stretch;gap:6px;flex:1 1 180px;min-width:0}
 .searchBox{position:relative;flex:1;min-width:0}
@@ -315,13 +315,17 @@ svg{display:block;width:100%;height:100%}
   #menuBtn{display:grid}
   body.embed #menuBtn{display:none}
   .fabrow{left:max(10px,env(safe-area-inset-left,0px))}
-  .mbar{top:calc(var(--headerH) + 22px);right:max(10px,env(safe-area-inset-right,0px));padding:7px;gap:7px;flex-wrap:nowrap}
+  .mbar{top:calc(var(--headerH) + 22px);right:max(10px,env(safe-area-inset-right,0px));padding:0;gap:6px;background:none;border:0;box-shadow:none}
+  .mbar .seg,.mbar .jumpSel,.legendBtn{height:44px;border-radius:14px;box-shadow:0 8px 24px rgb(0 0 0/.2)}
+  .mbar .seg{flex:none}
+  .seg button[aria-pressed="true"]{color:var(--bg)} /* white on light green was hard to read */
+  #app:has(.panel.open) .fabrow,#app:has(.rail.open) .fabrow{display:none}
   .mbar .jump{display:none!important}
   .jumpSel{display:block}
   .jump button{padding:5px 10px;font-size:11.5px;white-space:nowrap}
   .zoom{top:auto;bottom:max(18px,env(safe-area-inset-bottom,0px));right:max(10px,env(safe-area-inset-right,0px));flex-direction:column}
   .legendBtn{top:calc(var(--headerH) + 22px);left:max(10px,env(safe-area-inset-left,0px))}
-  .legendPop{top:calc(var(--headerH) + 66px);left:max(10px,env(safe-area-inset-left,0px));max-width:calc(100vw - 20px)}
+  .legendPop{top:calc(var(--headerH) + 72px);left:max(10px,env(safe-area-inset-left,0px));max-width:calc(100vw - 20px)}
   .introBanner{top:auto;bottom:max(84px,calc(env(safe-area-inset-bottom,0px) + 80px));max-width:calc(100vw - 20px)}
   .rail,.panel{left:0;right:0;top:auto;bottom:0;width:auto;max-width:none;height:auto;max-height:min(82svh,calc(100svh - var(--headerH) - 24px));border-radius:20px 20px 0 0;padding:26px 18px calc(96px + env(safe-area-inset-bottom,0px));transform:translateY(100%)}
   .rail.open,.panel.open{transform:translateY(0)}
@@ -499,6 +503,9 @@ const CATS=[
  {k:'lobbying',n:'Lobbying and PR contracts',chk:'Checked systematically via web search sweep of all schools. School-paid lobbying or PR contracts, including firms hired to counter BDS or institution-funded (not student-group-funded) programming; also state/federal lobbying disclosures naming israel-related advocacy and crisis-PR firms retained after campus protests.'}];
 const TIER={documented:{n:'Documented',c:'doc',r:3},reported:{n:'Reported',c:'rep',r:2},lead:{n:'Lead',c:'lead',r:1}};
 const $=s=>document.querySelector(s);
+// short search hints on phones, where the long one gets cut off
+(function(){const small=matchMedia('(max-width:980px)'),els=[$('#q'),$('#listSearch')],full=els.map(e=>e.placeholder),brief=['Search schools','Search name, city, state…'];
+  const set=()=>els.forEach((e,i)=>{e.placeholder=small.matches?brief[i]:full[i]});set();small.addEventListener&&small.addEventListener('change',set)})();
 (function(){const hdr=document.querySelector('header');const fitBar=()=>{const bar=document.querySelector('.mbar'),lb=document.getElementById('legendBtn');if(!bar||!lb)return;const r=lb.getBoundingClientRect(),rt=parseFloat(getComputedStyle(bar).right)||14;bar.style.maxWidth=Math.max(150,Math.floor(window.innerWidth-r.right-10-rt))+'px'};
   const sync=()=>{document.documentElement.style.setProperty('--headerH',Math.ceil(hdr.getBoundingClientRect().height)+'px');fitBar()};window.addEventListener('resize',fitBar);
   sync();if(window.ResizeObserver)new ResizeObserver(sync).observe(hdr);else window.addEventListener('resize',sync);
