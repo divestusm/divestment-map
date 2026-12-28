@@ -1,0 +1,126 @@
+name: Add a school
+description: Add a school that is missing from the Palestine Divestment Map
+title: "Add a school: "
+labels: ["suggestion"]
+body:
+  - type: markdown
+    attributes:
+      value: For four-year, degree-granting US schools that aren't on the map yet. A maintainer reviews each one. To add ties, use "Suggest a tie" once the school is on the map.
+  - type: input
+    id: school
+    attributes:
+      label: School name
+      description: The full official name.
+    validations:
+      required: true
+  - type: input
+    id: city
+    attributes:
+      label: City
+    validations:
+      required: true
+  - type: dropdown
+    id: state
+    attributes:
+      label: State
+      options:
+        - AL
+        - AK
+        - AZ
+        - AR
+        - CA
+        - CO
+        - CT
+        - DE
+        - DC
+        - FL
+        - GA
+        - HI
+        - ID
+        - IL
+        - IN
+        - IA
+        - KS
+        - KY
+        - LA
+        - ME
+        - MD
+        - MA
+        - MI
+        - MN
+        - MS
+        - MO
+        - MT
+        - NE
+        - NV
+        - NH
+        - NJ
+        - NM
+        - NY
+        - NC
+        - ND
+        - OH
+        - OK
+        - OR
+        - PA
+        - RI
+        - SC
+        - SD
+        - TN
+        - TX
+        - UT
+        - VT
+        - VA
+        - WA
+        - WV
+        - WI
+        - WY
+        - PR
+        - GU
+        - VI
+        - AS
+        - MP
+        - FM
+        - MH
+        - PW
+    validations:
+      required: true
+  - type: dropdown
+    id: control
+    attributes:
+      label: Control
+      options:
+        - Public
+        - Private nonprofit
+        - Private for-profit
+    validations:
+      required: true
+  - type: input
+    id: website
+    attributes:
+      label: Website
+      placeholder: https://www.example.edu
+    validations:
+      required: true
+  - type: input
+    id: location
+    attributes:
+      label: Campus location
+      description: Latitude, longitude. In Google Maps, right-click the campus and click the two numbers to copy them.
+      placeholder: 38.9869, -76.9426
+    validations:
+      required: true
+  - type: input
+    id: nces_id
+    attributes:
+      label: NCES ID
+      description: Optional. The six-digit number from College Navigator (nces.ed.gov/collegenavigator).
+    validations:
+      required: false
+  - type: input
+    id: system
+    attributes:
+      label: University system
+      description: Optional.
+    validations:
+      required: false
