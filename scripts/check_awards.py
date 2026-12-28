@@ -2,7 +2,8 @@
 
 Reads schools.json, asks the public USAspending API for FY2021-25 obligations for each school's
 matched recipient names, and writes results.csv and results.json into OUT (default award-check/).
-It changes nothing on the map.
+It changes nothing on the map. While award-check.json has a "recheck" list, only those schools are
+checked, and every recipient the search returns is kept, to show why a total did not match.
 """
 import csv, json, os, re, sys, time, urllib.error, urllib.request
 from concurrent.futures import ThreadPoolExecutor
@@ -80,6 +81,25 @@ def same(a, b):
     return abs(a - b) <= max(0.15, 0.02 * abs(a))
 
 
+def candidates(school):
+    """Every recipient each spelling of the school's names returns, with its amounts."""
+    spellings = []
+    for n in names_for(school) + [re.sub(r"-Main Campus$", "", school["n"])]:
+        for v in (n, key(n)):
+            if v not in spellings:
+                spellings.append(v)
+    found = {}
+    for agency in AGENCY:
+        for text in spellings:
+            rows = category("recipient", {"time_period": PERIOD, "recipient_search_text": [text],
+                                          "agencies": [{"type": "awarding", "tier": "toptier", "name": AGENCY[agency]}]})
+            for r in rows[:60]:
+                rid = r.get("recipient_id") or (r.get("name"), r.get("code"))
+                e = found.setdefault(rid, {"name": r.get("name"), "recipient_id": r.get("recipient_id"), "dod": 0, "dhs": 0, "searched": text})
+                e[agency] = round((r.get("amount") or 0) / 1e6, 2)
+    return sorted(found.values(), key=lambda e: -(e["dod"] + e["dhs"]))
+
+
 def check(school):
     out = {"id": school["id"], "school": school["n"], "state": school["s"], "names": names_for(school),
            "map_dod": school.get("dod") or 0, "map_dhs": school.get("dhs") or 0, "links": [], "error": ""}
@@ -106,6 +126,8 @@ def check(school):
         out["found_sub"] = {b: round(v / 1e6, 1) for b, v in sorted(sub.items(), key=lambda x: -x[1])}
         ok = same(out["map_dod"], out["found_dod"]) and same(out["map_dhs"], out["found_dhs"])
         out["status"] = "match" if ok else "differs"
+        if school.get("recheck"):
+            out["candidates"] = candidates(school)
     except Exception as e:  # one school failing must not lose the rest
         out["status"], out["error"] = "error", str(e)[:300]
     return out
@@ -114,6 +136,10 @@ def check(school):
 def main():
     schools = [s for s in json.load(open("schools.json", encoding="utf-8"))
                if s.get("st") != "queued" and not s.get("nomatch")]
+    if os.path.exists("award-check.json"):
+        again = set(json.load(open("award-check.json", encoding="utf-8")).get("recheck") or [])
+        if again:
+            schools = [dict(s, recheck=True) for s in schools if s["id"] in again]
     if os.environ.get("LIMIT"):
         schools = schools[:int(os.environ["LIMIT"])]
     # Fail at once, with the reason, if the site cannot be reached or has changed.
