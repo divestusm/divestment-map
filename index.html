@@ -873,7 +873,8 @@ $('#docOnly').onclick=()=>{state.docOnly=!state.docOnly;applyFilters()};
 const TOTALS_NOTE='Award totals have not been re-checked.';
 const awardState=d=>{const e=AWARD[d.id];return e&&e.v[0]===(d.dod||0)&&e.v[1]===(d.dhs||0)?e.s:'unchecked'};
 const awardFlag=d=>awardState(d)==='ok'?'':' (not confirmed)';
-function awardNote(d){const s=awardState(d);return s==='unchecked'?TOTALS_NOTE:s==='no'?'Not confirmed: a December 2026 check of USAspending could not reproduce these figures.':s==='sys'?'Matches USAspending records filed under a system-wide name (checked December 2026). The records do not say which campus.':s==='weak'?'Not confirmed: the December 2026 check searched only one spelling of this name.':
+function awardNote(d){const s=awardState(d);if(s!=='unchecked'&&AWARD[d.id].n)return AWARD[d.id].n;
+  return s==='unchecked'?TOTALS_NOTE:s==='no'?'Not confirmed: a December 2026 check of USAspending could not reproduce these figures.':s==='sys'?'Matches USAspending records filed under a system-wide name (checked December 2026). The records do not say which campus.':s==='weak'?'Not confirmed: the December 2026 check searched only one spelling of this name.':
   d.dod||d.dhs?'Matches USAspending (checked December 2026).':'A December 2026 check of USAspending found no awards under this name.'}
 const awardPages=d=>((AWARD[d.id]||{}).l||[]).map(([name,id],i,all)=>({name:name+(all.filter(x=>x[0]===name).length>1?' ('+(all.slice(0,i+1).filter(x=>x[0]===name).length)+')':''),url:'https://www.usaspending.gov/recipient/'+id+'/all'}));
 function tieHTML(t){const T=TIER[t.tier];
