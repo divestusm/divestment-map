@@ -1,0 +1,27 @@
+name: Check award totals
+# Run by hand from the Actions tab. Writes its findings to the award-check-results branch.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check totals against USAspending
+        run: python3 scripts/check_awards.py
+      - name: Save the results to a branch
+        run: |
+          mv award-check /tmp/award-check
+          git checkout --orphan award-check-results
+          git rm -rfq .
+          mkdir award-check && cp /tmp/award-check/* award-check/
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add award-check
+          git commit -qm "Award check results"
+          git push -f origin award-check-results
