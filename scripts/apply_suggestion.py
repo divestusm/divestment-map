@@ -85,7 +85,7 @@ def add_school(f, data, today):
     data.append({"id": sid, "n": name, "c": city, "s": state, "la": lat, "lo": lon, "w": web, "sys": system,
                  "ctl": ctl, "r1": False, "st": "queued", "dod": 0, "dhs": 0, "cc": [], "ties": [],
                  "bb": {"checked": False, "safe": True, "president": "", "src": "", "note": ""},
-                 "checked": today[:7]})
+                 "added": today, "checked": today[:7]})   # "added" puts it on the What's new list
     return name
 
 f = fields(os.environ["ISSUE_BODY"])

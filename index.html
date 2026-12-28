@@ -1300,16 +1300,16 @@ ${contactLinks()}
 </div>
 <p><button class="btn" id="mclose">Close</button></p>`;
   m.hidden=false;$('#mclose').onclick=()=>m.hidden=true};
-// Ties added from the suggest form carry an "added" date (scripts/apply_suggestion.py), and that's what this lists.
+// Ties and schools added from the GitHub forms carry an "added" date (scripts/apply_suggestion.py), and that's what this lists.
 function newsHTML(){
   const seen={};
-  DATA.forEach(d=>(d.ties||[]).forEach(t=>{if(!t.added)return;const x=seen[d.id+'|'+t.title]||(seen[d.id+'|'+t.title]={d,t,cats:[]});x.cats.push((CATS.find(c=>c.k===t.cat)||{}).n)}));
-  const rows=Object.values(seen).sort((a,b)=>b.t.added.localeCompare(a.t.added));
-  if(!rows.length)return '<p>No suggested ties have been added yet.</p>';
-  return rows.map(({d,t,cats})=>'<div style="margin-top:14px"><div class="small" style="font-family:var(--f-mono);text-transform:uppercase;letter-spacing:.04em">'+esc(new Date(t.added+'T00:00:00Z').toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric',timeZone:'UTC'}))+'</div><p style="margin:4px 0 0"><a href="#school-'+d.id+'" data-school="'+d.id+'" data-tie="'+esc(t.title)+'">'+esc(d.n)+'</a>: '+esc(t.title)+'</p><div class="small">'+esc(cats.join(', '))+'</div></div>').join('');
+  DATA.forEach(d=>(d.ties||[]).forEach(t=>{if(!t.added)return;const x=seen[d.id+'|'+t.title]||(seen[d.id+'|'+t.title]={d,t,date:t.added,cats:[]});x.cats.push((CATS.find(c=>c.k===t.cat)||{}).n)}));
+  const rows=Object.values(seen).concat(DATA.filter(d=>d.added).map(d=>({d,date:d.added}))).sort((a,b)=>b.date.localeCompare(a.date));
+  if(!rows.length)return '<p>Nothing has been added from suggestions yet.</p>';
+  return rows.map(({d,t,date,cats})=>'<div style="margin-top:14px"><div class="small" style="font-family:var(--f-mono);text-transform:uppercase;letter-spacing:.04em">'+esc(new Date(date+'T00:00:00Z').toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric',timeZone:'UTC'}))+'</div><p style="margin:4px 0 0"><a href="#school-'+d.id+'" data-school="'+d.id+'"'+(t?' data-tie="'+esc(t.title)+'"':'')+'>'+esc(d.n)+'</a>: '+(t?esc(t.title):'added to the map')+'</p><div class="small">'+esc(t?cats.join(', '):d.c+', '+d.s)+'</div></div>').join('');
 }
 $('#whatsNew').onclick=()=>{const m=$('#modal');$('#methodBody').innerHTML=`<h2>What's new</h2>
-<p class="small">Ties added from reader suggestions, newest first. Select a school to see the tie and its sources.</p>
+<p class="small">Ties and schools added from reader suggestions, newest first. Select a school to see its record.</p>
 <div id="news"><p class="small">Loading…</p></div>
 ${contactLinks()}
 <p style="margin-top:18px"><button class="btn" id="wnclose">Close</button></p>`;
