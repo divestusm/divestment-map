@@ -962,7 +962,7 @@ function sheetHTML(d,o){
     :(d.ties||[]).some(t=>t.cat==='board'&&t.tier==='lead')?'No confirmed ties, only unconfirmed leads.'+rest
     :partial?'Partial check: no ties found among the names reviewed so far. Not a clear result.'
     :'No ties found among the board, president and notable faculty reviewed.';
-  h+='<h2>Board check</h2><p>'+board+'</p>'+(bb&&bb.president?'<p>President/Chancellor: '+esc(bb.president)+'</p>':'')+(bb&&bb.src?'<p class="fsSrc">Board roster: '+a(bb.src,host(bb.src))+'</p>':'');
+  h+='<h2>Board check</h2><p>'+board+'</p>'+(bb&&bb.president?'<p>President/Chancellor: '+esc(bb.president)+'</p>':'')+(bb&&bb.src?'<p class="fsSrc">Board source: '+a(bb.src,host(bb.src))+(bb.wiki?' · '+a(bb.wiki,'Wikipedia (background)'):'')+'</p>':'');
   h+='</div><div class="fsFoot">';
   if(more)h+='<p><b>'+more+' more tie'+(more>1?'s are':' is')+' listed on the map.</b></p>';
   if(leads)h+='<p>'+leads+' unconfirmed lead'+(leads>1?'s are':' is')+' left off this sheet.</p>';
@@ -1024,7 +1024,8 @@ function bbHTML(d){if(!d.bb)return'';const bb=d.bb,sc=d.scope;let h='';
   if(!bb.checked||sc==='none'){h+='<div class="none">Not yet checked.'+(bb.note?' <br><span style="color:var(--dim)">'+esc(bb.note)+'</span>':'')+'</div>';}
   else{
     h+=(bb.president?'<div class="small">President/Chancellor: '+esc(bb.president)+'</div>':'');
-    h+=(bb.src?'<div class="small">Board source: <a href="'+esc(bb.src)+'" target="_blank" rel="noopener noreferrer">roster</a></div>':'');
+    const lnk=(u,t)=>'<a href="'+esc(u)+'" target="_blank" rel="noopener noreferrer">'+esc(t)+'</a>';
+    h+=(bb.src?'<div class="small">Board source: '+lnk(bb.src,/wikipedia\.org/.test(bb.src)?'Wikipedia':bb.label||'roster')+(bb.wiki?' · '+lnk(bb.wiki,'Wikipedia (background)'):'')+'</div>':'');
     if(bb.safe){h+='<div class="none" style="margin-top:6px">'+(sc==='partial'?'Partial check. No ties found among the names reviewed so far, but not every member was fully screened, so this is not a clear result.':'Safe — no ties to the categories above found among the board, president, or notable faculty reviewed.')+(bb.note?' <br><span style="color:var(--dim)">'+esc(bb.note)+'</span>':'')+'</div>';}
     else{h+='<div class="small" style="margin-top:6px">Ties found — see the relevant category above (listed there with sources).'+(sc==='partial'?' The rest of the board has not been fully screened.':'')+'</div>';}
   }
