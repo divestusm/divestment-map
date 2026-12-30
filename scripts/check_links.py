@@ -82,9 +82,12 @@ def links(schools):
             name = '%s (%s)' % (d['n'], d['id'])
             for t in d['ties']:
                 for s in t['src']:
-                    found[s['url']].add(name)
+                    if 'no longer opens' not in s['label']:  # already marked on the map
+                        found[s['url']].add(name)
             board = d.get('bb') or {}
             for key in ('src', 'wiki'):
+                if key == 'src' and 'no longer opens' in str(board.get('label') or ''):
+                    continue
                 if str(board.get(key) or '').startswith('http'):
                     found[board[key]].add(name)
     return found
@@ -118,7 +121,8 @@ def check(url):
     except Exception as e:  # one bad link must not stop the run
         reason = getattr(e, 'reason', e)
         if isinstance(reason, socket.gaierror):
-            return url, 'dead', 'site name not found', None
+            # The runner's lookup fails for some live sites, so this is not proof of a dead page.
+            return url, 'blocked', 'site name not found', None
         return url, 'blocked', str(reason)[:120], None
 
 
