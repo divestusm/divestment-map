@@ -9,6 +9,7 @@ An interactive map of US four-year colleges and their ties to the occupation: we
 - **Documented:** a primary source, such as a contract, filing or the school's own page.
 - **Reported:** credible reporting.
 - **Lead:** worth checking, not confirmed yet.
+- **Not counted:** background that is not a tie, such as a divestment or a student demand (`"tier": "context"` in `schools.json`).
 
 ## Suggesting a tie
 

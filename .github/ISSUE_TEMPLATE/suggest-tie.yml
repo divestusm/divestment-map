@@ -42,8 +42,8 @@ body:
     attributes:
       label: Evidence level
       options:
-        - Documented (official record or major outlet)
-        - Reported (secondary news)
+        - Documented (official record or the school's own page)
+        - Reported (news or other secondary source)
         - Lead (unconfirmed, needs checking)
     validations:
       required: true
