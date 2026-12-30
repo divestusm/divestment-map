@@ -41,8 +41,9 @@ def category(kind, filters):
 
 
 def key(name):
-    """A recipient name with case, punctuation and a leading or trailing "the" removed."""
-    words = re.sub(r"[^A-Z0-9&]+", " ", name.upper()).split()
+    """A recipient name with case, punctuation and a leading or trailing "the" removed; "and" reads as "&"."""
+    words = re.sub(r"[^A-Z0-9&]+", " ", name.upper().replace("&", " & ")).split()
+    words = ["&" if w == "AND" else w for w in words]
     if words[:1] == ["THE"]:
         words = words[1:]
     if words[-1:] == ["THE"]:
@@ -57,6 +58,15 @@ def names_for(school):
     if not names:
         names = [re.sub(r"-Main Campus$", "", school["n"])]
     return names
+
+
+def variants(name):
+    """The ways USAspending may write one name: "and" or "&", "A&M" or "A & M"."""
+    out = [name, key(name)]
+    for v in list(out):
+        out += [re.sub(r"\band\b", "&", v, flags=re.I), v.replace("&", "and").replace("AandM", "A and M"),
+                v.replace("A & M", "A&M"), v.replace("A&M", "A & M")]
+    return list(dict.fromkeys(out))
 
 
 cache = {}
@@ -83,11 +93,8 @@ def same(a, b):
 
 def candidates(school):
     """Every recipient each spelling of the school's names returns, with its amounts."""
-    spellings = []
-    for n in names_for(school) + [re.sub(r"-Main Campus$", "", school["n"])]:
-        for v in (n, key(n)):
-            if v not in spellings:
-                spellings.append(v)
+    names = names_for(school) + [re.sub(r"-Main Campus$", "", school["n"])]
+    spellings = list(dict.fromkeys([v for n in names for v in variants(n)] + school.get("search", [])))
     found = {}
     for agency in AGENCY:
         for text in spellings:
@@ -98,7 +105,7 @@ def candidates(school):
                 e = found.setdefault(rid, {"name": r.get("name"), "recipient_id": r.get("recipient_id"), "dod": 0, "dhs": 0, "searched": text})
                 e[agency] = round((r.get("amount") or 0) / 1e6, 2)
     rows = sorted(found.values(), key=lambda e: -(e["dod"] + e["dhs"]))
-    for e in rows[:25]:  # where each record is registered tells campuses with one name apart
+    for e in rows[:12]:  # where each record is registered tells campuses with one name apart
         if e["recipient_id"]:
             e.update(place(e["recipient_id"]))
     return rows
@@ -116,14 +123,18 @@ def place(recipient_id):
 
 
 def check(school):
-    out = {"id": school["id"], "school": school["n"], "state": school["s"], "names": names_for(school),
+    names = names_for(school)
+    if school.get("recheck"):  # the school's own name too, and any new name it has taken
+        own = [re.sub(r"-Main Campus$", "", school["n"])] + school.get("also", [])
+        names = list({key(n): n for n in names + own}.values())
+    out = {"id": school["id"], "school": school["n"], "state": school["s"], "names": names,
            "map_dod": school.get("dod") or 0, "map_dhs": school.get("dhs") or 0, "links": [], "error": ""}
     try:
         ids = {}
         for agency in AGENCY:
             total = 0.0
             seen = set()
-            for name, text in [(n, t) for n in out["names"] for t in (n, key(n))]:
+            for name, text in [(n, t) for n in out["names"] for t in variants(n)]:
                 for r in recipients(agency, text):
                     if key(r.get("name") or "") != key(name):
                         continue
@@ -154,9 +165,11 @@ def main():
     schools = [s for s in json.load(open("schools.json", encoding="utf-8"))
                if s.get("st") != "queued" and not s.get("nomatch")]
     if os.path.exists("award-check.json"):
-        again = set(json.load(open("award-check.json", encoding="utf-8")).get("recheck") or [])
+        cfg = json.load(open("award-check.json", encoding="utf-8"))
+        again = set(cfg.get("recheck") or [])
         if again:
-            schools = [dict(s, recheck=True) for s in schools if s["id"] in again]
+            schools = [dict(s, recheck=True, also=cfg.get("also", {}).get(s["id"], []),
+                            search=cfg.get("search", {}).get(s["id"], [])) for s in schools if s["id"] in again]
     if os.environ.get("LIMIT"):
         schools = schools[:int(os.environ["LIMIT"])]
     # Fail at once, with the reason, if the site cannot be reached or has changed.
