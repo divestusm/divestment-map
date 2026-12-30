@@ -3,7 +3,8 @@
 Reads schools.json, asks the public USAspending API for FY2021-25 obligations for each school's
 matched recipient names, and writes results.csv and results.json into OUT (default award-check/).
 It changes nothing on the map. While award-check.json has a "recheck" list, only those schools are
-checked, and every recipient the search returns is kept, to show why a total did not match.
+checked, and every recipient the search returns is kept, to show why a total did not match. With
+"wide" set instead, it looks for records under other names that contain each school's name.
 """
 import csv, json, os, re, sys, time, urllib.error, urllib.request
 from concurrent.futures import ThreadPoolExecutor
@@ -122,6 +123,87 @@ def place(recipient_id):
         return {"place_error": str(e)[:100]}
 
 
+SMALL = {"THE", "OF", "AT", "IN", "AND", "&", "MAIN", "CAMPUS"}
+
+
+def core(name):
+    """The name without the campus suffix USAspending rarely uses ("-Main Campus", "-Daytona Beach")."""
+    name = re.sub(r"(-Main Campus| Campus Immersion)$", "", name)
+    head, dash, _ = name.rpartition("-")
+    return head if dash and re.search(r"University|College|Institute|School", head) else name
+
+
+def words(name):
+    return set(key(name).split()) - SMALL
+
+
+def wide(school, claimed_ids, owners, shared):
+    """Records under other names: they contain the school's name and no school on the map claims them."""
+    out = {"id": school["id"], "school": school["n"], "city": school.get("c"), "state": school["s"],
+           "map_dod": school.get("dod") or 0, "map_dhs": school.get("dhs") or 0, "extra": [], "error": ""}
+    try:
+        names = [school["n"], core(school["n"])]
+        texts = []
+        for n in names:
+            texts += variants(n)
+            if re.search(r"\bSt\.? ", n):
+                texts.append(re.sub(r"\bSt\.? ", "Saint ", n))
+            if "Saint " in n:
+                texts.append(n.replace("Saint ", "St. "))
+        need = [words(n) for n in texts]
+        if core(school["n"]) in shared:  # several campuses: the campus has to be named
+            need = [words(school["n"])]
+        found = {}
+        for agency in AGENCY:
+            for text in dict.fromkeys(t.upper() for t in texts):
+                for r in recipients(agency, text):
+                    rid, name = r.get("recipient_id"), r.get("name") or ""
+                    if not rid or rid in claimed_ids or owners.get(key(name), set()) - {school["id"]}:
+                        continue
+                    if not any(w <= words(name) for w in need if w):
+                        continue
+                    e = found.setdefault(rid, {"name": name, "recipient_id": rid, "dod": 0, "dhs": 0})
+                    e[agency] = round((r.get("amount") or 0) / 1e6, 2)
+        rows = sorted((e for e in found.values() if e["dod"] >= 0.05 or e["dhs"] >= 0.05),
+                      key=lambda e: -(e["dod"] + e["dhs"]))[:8]
+        for e in rows:
+            e.update(place(e["recipient_id"]))
+            if e["dod"] and e.get("in_state") == school["s"]:  # by record is the fuller figure
+                e["sub"] = {b: round(v / 1e6, 2) for b, v in branches(e["recipient_id"]).items()}
+        out["extra"] = rows
+    except Exception as e:  # one school failing must not lose the rest
+        out["error"] = str(e)[:300]
+    return out
+
+
+def run_wide(schools):
+    ledger = json.load(open("award-check.json", encoding="utf-8"))["schools"]
+    claimed_ids = {link[1] for e in ledger.values() for link in e.get("l", [])}
+    owners, cores = {}, {}
+    for s in schools:
+        for n in [s["n"]] + (s.get("rec") or []):
+            owners.setdefault(key(n), set()).add(s["id"])
+        cores[core(s["n"])] = cores.get(core(s["n"]), 0) + 1
+    shared = {c for c, n in cores.items() if n > 1}
+    results = []
+    with ThreadPoolExecutor(5) as pool:
+        for r in pool.map(lambda s: wide(s, claimed_ids, owners, shared), schools):
+            results.append(r)
+            if len(results) % 100 == 0:
+                print(len(results), "done", flush=True)
+    os.makedirs(OUT, exist_ok=True)
+    with open(os.path.join(OUT, "results.json"), "w", encoding="utf-8") as f:
+        json.dump(results, f, ensure_ascii=False, indent=1)
+    line = "%d schools: %d have records under other names, %d errors" % (
+        len(results), sum(bool(r["extra"]) for r in results), sum(bool(r["error"]) for r in results))
+    print(line)
+    if os.environ.get("GITHUB_STEP_SUMMARY"):
+        with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as f:
+            f.write(line + "\n")
+    if all(r["error"] for r in results):
+        sys.exit("every school failed: " + results[0]["error"])
+
+
 def check(school):
     names = names_for(school)
     if school.get("recheck"):  # the school's own name too, and any new name it has taken
@@ -164,8 +246,10 @@ def check(school):
 def main():
     schools = [s for s in json.load(open("schools.json", encoding="utf-8"))
                if s.get("st") != "queued" and not s.get("nomatch")]
+    wanted_wide = False
     if os.path.exists("award-check.json"):
         cfg = json.load(open("award-check.json", encoding="utf-8"))
+        wanted_wide = bool(cfg.get("wide"))
         again = set(cfg.get("recheck") or [])
         if again:
             schools = [dict(s, recheck=True, also=cfg.get("also", {}).get(s["id"], []),
@@ -176,6 +260,8 @@ def main():
     category("recipient", {"time_period": PERIOD, "recipient_search_text": ["Massachusetts Institute of Technology"],
                            "agencies": [{"type": "awarding", "tier": "toptier", "name": AGENCY["dod"]}]})
     print("checking %d schools" % len(schools), flush=True)
+    if wanted_wide:
+        return run_wide(schools)
     results = []
     with ThreadPoolExecutor(4) as pool:
         for r in pool.map(check, schools):
