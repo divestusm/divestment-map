@@ -12,7 +12,7 @@ jobs:
     timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
-      - name: Open every source link
+      - name: Open every source link and compare it with its tie
         run: python3 scripts/check_links.py
       - name: Show the summary on this run
         run: head -c 900000 link-check/summary.md >> "$GITHUB_STEP_SUMMARY"
