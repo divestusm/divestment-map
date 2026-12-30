@@ -1,0 +1,29 @@
+name: Check source links
+# Run by hand from the Actions tab. Writes its findings to the link-check-results branch.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - name: Open every source link
+        run: python3 scripts/check_links.py
+      - name: Show the summary on this run
+        run: head -c 900000 link-check/summary.md >> "$GITHUB_STEP_SUMMARY"
+      - name: Save the results to a branch
+        run: |
+          mv link-check /tmp/link-check
+          git checkout --orphan link-check-results
+          git rm -rfq .
+          mkdir link-check && cp /tmp/link-check/* link-check/
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add link-check
+          git commit -qm "Link check results"
+          git push -f origin link-check-results
