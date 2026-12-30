@@ -4,7 +4,8 @@ Reads schools.json, asks the public USAspending API for FY2021-25 obligations fo
 matched recipient names, and writes results.csv and results.json into OUT (default award-check/).
 It changes nothing on the map. While award-check.json has a "recheck" list, only those schools are
 checked, and every recipient the search returns is kept, to show why a total did not match. With
-"wide" set instead, it looks for records under other names that contain each school's name.
+"wide" set instead, it looks for records under other names that contain each school's name. With
+"ties" set, it finds the awards behind map entries that only link the USAspending home page.
 """
 import csv, json, os, re, sys, time, urllib.error, urllib.request
 from concurrent.futures import ThreadPoolExecutor
@@ -213,6 +214,76 @@ def run_wide(schools):
         sys.exit("every school failed: " + results[0]["error"])
 
 
+TIE = re.compile(r"(.*?) awards?(?:\(s\))? (?:totaling|of) \$[\d.]+[KMB] \(FY21-25(?:, \d+ awards)?, USAspending(?:, via (.*?))?\)")
+CODES = (["A", "B", "C", "D"], ["02", "03", "04", "05"], ["IDV_A", "IDV_B", "IDV_B_A", "IDV_B_B", "IDV_B_C", "IDV_C", "IDV_D", "IDV_E"])
+
+
+def awards(name, level, agency):
+    """Every FY21-25 award one agency made to recipients matching a name."""
+    out = []
+    for codes in CODES:
+        for page in range(1, 6):
+            r = post("/search/spending_by_award/", {"filters": {
+                "award_type_codes": codes, "time_period": PERIOD, "recipient_search_text": [name],
+                "agencies": [{"type": "awarding", "tier": level, "name": agency}]},
+                "fields": ["Award ID", "Recipient Name", "Award Amount", "Description", "generated_internal_id"],
+                "sort": "Award Amount" if codes[0][0] != "I" else "Award ID", "order": "desc", "limit": 100, "page": page})
+            out += r["results"]
+            if not r["page_metadata"].get("hasNext"):
+                break
+    return out
+
+
+def squash(text):
+    return re.sub(r"[^A-Z0-9]+", "", (text or "").upper())
+
+
+def tie_check(item):
+    """One map entry that only links the USAspending home page: find the awards behind it."""
+    school, tie = item
+    m = TIE.match(tie["title"])
+    out = {"id": school["id"], "school": school["n"], "title": tie["title"], "awards": [], "agency_total": 0, "error": ""}
+    try:
+        agency, via = m.group(1), m.group(2)
+        level = "toptier" if agency in AGENCY.values() else "subtier"
+        names = [via] if via else names_for(school)
+        found = {}
+        for name in names:
+            for text in variants(name)[:4]:
+                for a in awards(text.upper(), level, agency):
+                    if key(a.get("Recipient Name") or "") in {key(n) for n in names}:
+                        found[a.get("generated_internal_id")] = a
+        rows = sorted(found.values(), key=lambda a: -(a.get("Award Amount") or 0))
+        start = squash(tie["detail"].rstrip(". "))[:40]
+        hits = [a for a in rows if start and squash(a.get("Description")).startswith(start[:25])]
+        keep = {a.get("generated_internal_id"): a for a in hits + rows[:15]}.values()
+        out["agency_total"], out["agency_count"] = round(sum(a.get("Award Amount") or 0 for a in rows) / 1e6, 3), len(rows)
+        out["awards"] = [{"amount": a.get("Award Amount"), "id": a.get("Award ID"), "recipient": a.get("Recipient Name"),
+                          "description": (a.get("Description") or "")[:200], "described": a in hits,
+                          "url": "https://www.usaspending.gov/award/%s" % a.get("generated_internal_id")} for a in keep]
+    except Exception as e:
+        out["error"] = str(e)[:300]
+    return out
+
+
+def run_ties(schools):
+    items = [(s, t) for s in schools for t in s.get("ties", []) if t.get("unchecked") and TIE.match(t["title"])]
+    print("checking %d award entries" % len(items), flush=True)
+    with ThreadPoolExecutor(5) as pool:
+        results = list(pool.map(tie_check, items))
+    os.makedirs(OUT, exist_ok=True)
+    with open(os.path.join(OUT, "results.json"), "w", encoding="utf-8") as f:
+        json.dump(results, f, ensure_ascii=False, indent=1)
+    line = "%d entries: %d with a matching award, %d errors" % (
+        len(results), sum(any(a["described"] for a in r["awards"]) for r in results), sum(bool(r["error"]) for r in results))
+    print(line)
+    if os.environ.get("GITHUB_STEP_SUMMARY"):
+        with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as f:
+            f.write(line + "\n")
+    if results and all(r["error"] for r in results):
+        sys.exit("every entry failed: " + results[0]["error"])
+
+
 def check(school):
     names = names_for(school)
     if school.get("recheck"):  # the school's own name too, and any new name it has taken
@@ -258,6 +329,8 @@ def main():
     wanted_wide = False
     if os.path.exists("award-check.json"):
         cfg = json.load(open("award-check.json", encoding="utf-8"))
+        if cfg.get("ties"):
+            return run_ties(everyone)
         wanted_wide = bool(cfg.get("wide"))
         again = set(cfg.get("recheck") or [])
         if again:
