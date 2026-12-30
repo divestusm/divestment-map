@@ -82,12 +82,21 @@ def links(schools):
             name = '%s (%s)' % (d['n'], d['id'])
             for t in d['ties']:
                 for s in t['src']:
-                    found[s['url']].add(name)
+                    if 'no longer opens' not in s['label']:  # already marked on the map
+                        found[s['url']].add(name)
             board = d.get('bb') or {}
             for key in ('src', 'wiki'):
+                if key == 'src' and 'no longer opens' in str(board.get('label') or ''):
+                    continue
                 if str(board.get(key) or '').startswith('http'):
                     found[board[key]].add(name)
     return found
+
+
+def refuses_robots(url):
+    """U.S. military and DHS sites answer automated requests with a 403 or a false 404."""
+    host = urllib.parse.urlparse(url).netloc.lower()
+    return host.endswith('.mil') or host == 'dhs.gov' or host.endswith('.dhs.gov')
 
 
 def check(url):
@@ -100,19 +109,20 @@ def check(url):
             title = re.search(rb'<title[^>]*>(.*?)</title>', head, re.S | re.I)
             title = title.group(1).decode('utf-8', 'replace').strip() if title else ''
             if re.search(r'page (was )?not found|\b404\b|page (does not|doesn.t) exist', title, re.I):
-                return url, 'dead', 'page says not found', None
+                return url, 'blocked' if refuses_robots(url) else 'dead', 'page says not found', None
             was, now = urllib.parse.urlparse(url), urllib.parse.urlparse(r.geturl())
             if was.path.strip('/') and not now.path.strip('/') and not now.query:
                 return url, 'check', 'now goes to the home page', None
             return url, 'ok', '', text
     except urllib.error.HTTPError as e:
-        if e.code in (404, 410):
+        if e.code in (404, 410) and not refuses_robots(url):
             return url, 'dead', str(e.code), None
         return url, 'blocked', str(e.code), None
     except Exception as e:  # one bad link must not stop the run
         reason = getattr(e, 'reason', e)
         if isinstance(reason, socket.gaierror):
-            return url, 'dead', 'site name not found', None
+            # The runner's lookup fails for some live sites, so this is not proof of a dead page.
+            return url, 'blocked', 'site name not found', None
         return url, 'blocked', str(reason)[:120], None
 
 
