@@ -142,7 +142,13 @@ def wide(school, claimed_ids, owners, shared):
     out = {"id": school["id"], "school": school["n"], "city": school.get("c"), "state": school["s"],
            "map_dod": school.get("dod") or 0, "map_dhs": school.get("dhs") or 0, "extra": [], "error": ""}
     try:
-        names = [school["n"], core(school["n"])]
+        also = school.get("also", [])
+        names = [school["n"], core(school["n"])] + also
+        dashed = re.sub(r"(-Main Campus| Main Campus| Campus)$", "", school["n"])
+        if "-" in dashed:  # "University of California-Riverside" is filed with a comma, a space or "at"
+            names += [dashed.replace("-", ", "), dashed.replace("-", " at "), dashed.replace("-", " ")]
+        else:
+            names.append(dashed)
         texts = []
         for n in names:
             texts += variants(n)
@@ -152,20 +158,23 @@ def wide(school, claimed_ids, owners, shared):
                 texts.append(n.replace("Saint ", "St. "))
         need = [words(n) for n in texts]
         if core(school["n"]) in shared:  # several campuses: the campus has to be named
-            need = [words(school["n"])]
+            need = [words(school["n"])] + [words(v) for a in also for v in variants(a)]
         found = {}
         for agency in AGENCY:
             for text in dict.fromkeys(t.upper() for t in texts):
                 for r in recipients(agency, text):
                     rid, name = r.get("recipient_id"), r.get("name") or ""
-                    if not rid or rid in claimed_ids or owners.get(key(name), set()) - {school["id"]}:
+                    if not rid or rid in claimed_ids:
+                        continue
+                    # a never-matched school may share its filing name with a sister campus; the city tells them apart
+                    if not school.get("nomatch") and owners.get(key(name), set()) - {school["id"]}:
                         continue
                     if not any(w <= words(name) for w in need if w):
                         continue
                     e = found.setdefault(rid, {"name": name, "recipient_id": rid, "dod": 0, "dhs": 0})
                     e[agency] = round((r.get("amount") or 0) / 1e6, 2)
         rows = sorted((e for e in found.values() if e["dod"] >= 0.05 or e["dhs"] >= 0.05),
-                      key=lambda e: -(e["dod"] + e["dhs"]))[:8]
+                      key=lambda e: -(e["dod"] + e["dhs"]))[:12]
         for e in rows:
             e.update(place(e["recipient_id"]))
             if e["dod"] and e.get("in_state") == school["s"]:  # by record is the fuller figure
@@ -244,14 +253,16 @@ def check(school):
 
 
 def main():
-    schools = [s for s in json.load(open("schools.json", encoding="utf-8"))
-               if s.get("st") != "queued" and not s.get("nomatch")]
+    everyone = [s for s in json.load(open("schools.json", encoding="utf-8")) if s.get("st") != "queued"]
+    schools = [s for s in everyone if not s.get("nomatch")]
     wanted_wide = False
     if os.path.exists("award-check.json"):
         cfg = json.load(open("award-check.json", encoding="utf-8"))
         wanted_wide = bool(cfg.get("wide"))
         again = set(cfg.get("recheck") or [])
         if again:
+            if wanted_wide:  # a listed school is searched even if it was never matched
+                schools = everyone
             schools = [dict(s, recheck=True, also=cfg.get("also", {}).get(s["id"], []),
                             search=cfg.get("search", {}).get(s["id"], [])) for s in schools if s["id"] in again]
     if os.environ.get("LIMIT"):
