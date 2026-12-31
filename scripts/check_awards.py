@@ -238,6 +238,11 @@ def squash(text):
     return re.sub(r"[^A-Z0-9]+", "", (text or "").upper())
 
 
+def plain(text):
+    """An award description without the funding codes some start with, squashed."""
+    return squash(re.sub(r"TAS::.*?::TAS", " ", text or ""))
+
+
 def by_description(detail, level, agency):
     """Awards whose description starts the way the entry does, whoever received them."""
     text = re.sub(r"\s*(\.\.\.|\u2026)\s*$", "", detail).strip()
@@ -251,7 +256,7 @@ def by_description(detail, level, agency):
             "agencies": [{"type": "awarding", "tier": level, "name": agency}]},
             "fields": ["Award ID", "Recipient Name", "Award Amount", "Description", "generated_internal_id"],
             "sort": "Award Amount" if codes[0][0] != "I" else "Award ID", "order": "desc", "limit": 100, "page": 1})
-        out += [a for a in r["results"] if squash(a.get("Description")).startswith(squash(text)[:60])]
+        out += [a for a in r["results"] if squash(text)[:60] in plain(a.get("Description"))]
     return out
 
 
@@ -272,10 +277,10 @@ def tie_check(item):
                         found[a.get("generated_internal_id")] = a
         rows = sorted(found.values(), key=lambda a: -(a.get("Award Amount") or 0))
         start = squash(tie["detail"].rstrip(". "))[:40]
-        hits = [a for a in rows if start and squash(a.get("Description")).startswith(start[:25])]
+        hits = [a for a in rows if start and start[:25] in plain(a.get("Description"))]
         if not hits:  # the recipient may be filed under another name: look the description up
             hits = by_description(tie["detail"], level, agency)[:10]
-        keep = {a.get("generated_internal_id"): a for a in hits + rows[:15]}.values()
+        keep = {a.get("generated_internal_id"): a for a in hits + rows[:100]}.values()
         out["agency_total"], out["agency_count"] = round(sum(a.get("Award Amount") or 0 for a in rows) / 1e6, 3), len(rows)
         out["awards"] = [{"amount": a.get("Award Amount"), "id": a.get("Award ID"), "recipient": a.get("Recipient Name"),
                           "description": (a.get("Description") or "")[:200], "described": a in hits,
