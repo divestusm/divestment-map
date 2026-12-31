@@ -4,20 +4,20 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Palestine Divestment Map</title>
 <meta name="description" content="An interactive map of US four-year colleges and universities showing each school's documented ties to weapons makers, military funding, policing, big tech and israeli institutions. Filter by category, evidence level, state or school type, then open a school to see its sourced ties and board check. A searchable research map and database.">
-<link rel="canonical" href="https://zyadkhan.org/">
+<link rel="canonical" href="https://map.divestusm.org/">
 <meta property="og:type" content="website">
-<meta property="og:url" content="https://zyadkhan.org/">
+<meta property="og:url" content="https://map.divestusm.org/">
 <meta property="og:site_name" content="Palestine Divestment Map">
 <meta property="og:title" content="Palestine Divestment Map">
 <meta property="og:description" content="Look up a US college and see its ties to weapons makers, military funding, policing, big tech and israeli institutions, with public sources.">
-<meta property="og:image" content="https://zyadkhan.org/preview.png">
+<meta property="og:image" content="https://map.divestusm.org/preview.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="Map of the United States with dots marking colleges that have documented or reported ties">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Palestine Divestment Map">
 <meta name="twitter:description" content="Look up a US college and see its ties to weapons makers, military funding, policing, big tech and israeli institutions, with public sources.">
-<meta name="twitter:image" content="https://zyadkhan.org/preview.png">
+<meta name="twitter:image" content="https://map.divestusm.org/preview.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=Instrument+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
 <script>
@@ -474,7 +474,7 @@ svg{display:block;width:100%;height:100%}
       <option value="pilot">Researched</option>
       <option value="awards">Partly checked</option>
     </select>
-    <a class="btn linkBtn" id="listAdd" href="https://github.com/zyadkhan05/zyadkhan05.github.io/issues/new?template=add-school.yml" target="_blank" rel="noopener">Add a school</a>
+    <a class="btn linkBtn" id="listAdd" href="https://github.com/divestusm/divestment-map/issues/new?template=add-school.yml" target="_blank" rel="noopener">Add a school</a>
   </div>
   <div id="cmpBar" hidden></div>
   <div id="lbBar" hidden></div>
@@ -489,7 +489,7 @@ async function boot(){
 // date of the last commit that changed schools.json, so nobody has to edit it by hand.
 // The map doesn't wait for it. If GitHub doesn't answer (or rate-limits), the date is left out.
 let UPDATED='';
-fetch('https://api.github.com/repos/zyadkhan05/zyadkhan05.github.io/commits?path=schools.json&per_page=1')
+fetch('https://api.github.com/repos/divestusm/divestment-map/commits?path=schools.json&per_page=1')
   .then(r=>r.json()).then(c=>{UPDATED=new Date(c[0].commit.committer.date).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'})}).catch(()=>{});
 const [DATA,STATES]=await Promise.all(early);
 
@@ -601,16 +601,16 @@ const compareSet=new Set();
 const listSet=new Set();
 function nearestIds(d,n){if(d.la==null||d.lo==null)return[];return DATA.filter(x=>x.id!==d.id&&x.la!=null&&x.lo!=null).map(x=>({id:x.id,dist:haversine(d.la,d.lo,x.la,x.lo)})).sort((a,b)=>a.dist-b.dist).slice(0,n).map(o=>o.id)}
 function notifyHref(d){const body='Please email me when '+d.n+' ('+d.c+', '+d.s+') has been researched.\n\nMy email: \n';return 'mailto:divest.usm@proton.me?subject='+encodeURIComponent('Notify me when researched: '+d.n)+'&body='+encodeURIComponent(body)}
-function correctionFormHref(d){return 'https://github.com/zyadkhan05/zyadkhan05.github.io/issues/new?template=correction.yml'+'&title='+encodeURIComponent('Correction: '+d.n)+'&school_id='+encodeURIComponent(d.id)+'&school='+encodeURIComponent(d.n)}
+function correctionFormHref(d){return 'https://github.com/divestusm/divestment-map/issues/new?template=correction.yml'+'&title='+encodeURIComponent('Correction: '+d.n)+'&school_id='+encodeURIComponent(d.id)+'&school='+encodeURIComponent(d.n)}
 function correctionHref(d){const body='School: '+d.n+' ('+d.c+', '+d.s+')\nLink: '+location.origin+location.pathname+'#school-'+d.id+'\n\nWhat looks wrong:\n';return 'mailto:divest.usm@proton.me?subject='+encodeURIComponent('Correction: '+d.n)+'&body='+encodeURIComponent(body)}
-function suggestTieHref(d){return 'https://github.com/zyadkhan05/zyadkhan05.github.io/issues/new?template=suggest-tie.yml'+'&title='+encodeURIComponent('Suggest a tie: '+d.n)+'&school_id='+encodeURIComponent(d.id)+'&school='+encodeURIComponent(d.n)}
+function suggestTieHref(d){return 'https://github.com/divestusm/divestment-map/issues/new?template=suggest-tie.yml'+'&title='+encodeURIComponent('Suggest a tie: '+d.n)+'&school_id='+encodeURIComponent(d.id)+'&school='+encodeURIComponent(d.n)}
 function panelFooter(d){
   const n=compareSet.size,has=compareSet.has(d.id),full=n>=3&&!has;
   return '<div class="actions" style="margin-top:14px"><button class="btn" id="exCopy">Copy record</button><button class="btn" id="embedBtn">Embed</button></div>'+
    '<div class="cmpRow"><button class="cmpToggle" id="cmpToggle" data-id="'+d.id+'" aria-pressed="'+has+'"'+(full?' disabled title="Compare up to 3 schools at a time"':'')+'>'+(has?'✓ Added to compare':full?'Compare is full (3 max)':'+ Add to compare')+'</button>'+
    (d.la!=null&&d.lo!=null?'<button class="cmpToggle" id="cmpNear" data-id="'+d.id+'">Compare to 2 nearest</button>':'')+'</div>'+
    '<p class="small" style="margin-top:10px">A listing means we found a public source for a tie, not that the school or anyone named did anything wrong.</p>'+
-   '<p class="small" style="margin-top:4px"><a href="'+correctionFormHref(d)+'" target="_blank" rel="noopener">Request a correction</a> · <a href="'+suggestTieHref(d)+'" target="_blank" rel="noopener">Suggest a tie</a> · <a href="https://github.com/zyadkhan05/zyadkhan05.github.io/issues/new?template=add-school.yml" target="_blank" rel="noopener">Add a school</a> · <a href="'+correctionHref(d)+'">Contact us</a></p>';
+   '<p class="small" style="margin-top:4px"><a href="'+correctionFormHref(d)+'" target="_blank" rel="noopener">Request a correction</a> · <a href="'+suggestTieHref(d)+'" target="_blank" rel="noopener">Suggest a tie</a> · <a href="https://github.com/divestusm/divestment-map/issues/new?template=add-school.yml" target="_blank" rel="noopener">Add a school</a> · <a href="'+correctionHref(d)+'">Contact us</a></p>';
 }
 function updateListBtnBadge(){const b=$('#listBtn');if(!b)return;b.textContent='List'+(compareSet.size?' ('+compareSet.size+')':'');const m=$('#menuList');if(m)m.textContent=b.textContent}
 function toggleCompare(id){if(compareSet.has(id))compareSet.delete(id);else if(compareSet.size<3)compareSet.add(id);updateListBtnBadge();if(state.sel===id)panel(byId[id]);renderCompareBar()}
@@ -1176,7 +1176,7 @@ const q=$('#q'),res=$('#res');
 q.addEventListener('input',()=>{const v=q.value.trim().toLowerCase();state.f.text=v.length>=2?v:'';applyFilters();if(v.length<2){res.hidden=true;return}
   const m=searchHits(v),typo=m.length&&!DATA.some(d=>hasText(d,v))&&!ALIASES[norm(v)]&&m[0].ini!==norm(v);
   res.innerHTML=(typo?'<div style="padding:10px 13px 2px" class="small">Did you mean</div>':'')+m.map(d=>'<button data-id="'+d.id+'"><span>'+esc(d.n)+'</span><small>'+esc(d.c)+', '+esc(d.s)+(d.st==='pilot'?' · researched':'')+'</small></button>').join('')||'<div style="padding:10px 12px" class="empty">No match</div>';
-  res.innerHTML+='<a class="addsch" href="https://github.com/zyadkhan05/zyadkhan05.github.io/issues/new?template=add-school.yml&school='+encodeURIComponent(q.value.trim())+'" target="_blank" rel="noopener">School not listed? Add it</a>';
+  res.innerHTML+='<a class="addsch" href="https://github.com/divestusm/divestment-map/issues/new?template=add-school.yml&school='+encodeURIComponent(q.value.trim())+'" target="_blank" rel="noopener">School not listed? Add it</a>';
   res.hidden=false;res.querySelectorAll('button').forEach(b=>b.onclick=()=>{select(b.dataset.id);res.hidden=true;q.value='';state.f.text='';applyFilters()});});
 q.addEventListener('keydown',e=>{if(e.key==='Enter'){const b=res.querySelector('button');if(b)b.click()}if(e.key==='Escape')res.hidden=true});
 document.addEventListener('click',e=>{if(!e.target.closest('.search'))res.hidden=true});
@@ -1307,13 +1307,13 @@ $('#nearBtn').onclick=()=>{
 })();
 
 // method modal
-function contactLinks(){const gh='https://github.com/zyadkhan05/zyadkhan05.github.io/issues/new?template=';return '<p class="small" style="margin-top:18px"><a href="'+gh+'correction.yml" target="_blank" rel="noopener">Request a correction</a> · <a href="'+gh+'suggest-tie.yml" target="_blank" rel="noopener">Suggest a tie</a> · <a href="'+gh+'add-school.yml" target="_blank" rel="noopener">Add a school</a> · <a href="mailto:divest.usm@proton.me?subject='+encodeURIComponent('Map feedback')+'">Contact us</a></p>'}
+function contactLinks(){const gh='https://github.com/divestusm/divestment-map/issues/new?template=';return '<p class="small" style="margin-top:18px"><a href="'+gh+'correction.yml" target="_blank" rel="noopener">Request a correction</a> · <a href="'+gh+'suggest-tie.yml" target="_blank" rel="noopener">Suggest a tie</a> · <a href="'+gh+'add-school.yml" target="_blank" rel="noopener">Add a school</a> · <a href="mailto:divest.usm@proton.me?subject='+encodeURIComponent('Map feedback')+'">Contact us</a></p>'}
 $('#about').onclick=()=>{const m=$('#modal');$('#methodBody').innerHTML=`<h2>Method and sources</h2>
 <div class="mcols">
 <h3>Coverage</h3><div>${statsHTML()}</div>
 <p>This map covers the ${DATA.length} public, private nonprofit and private for-profit four-year, degree-granting US institutions (${DATA.filter(d=>d.ctl==='private').length} nonprofit, ${DATA.filter(d=>d.ctl==='forprofit').length} for-profit) in the federal IPEDS directory (2023). ${DATA.length-OPEN.length} of them have closed since and are marked closed and left out of the counts. Of the ${OPEN.length} still open, ${OPEN.filter(d=>d.st==='pilot').length} have been researched by hand and ${OPEN.filter(d=>d.st==='awards').length} more are marked partly checked. A school marked partly checked had part of its review done, often a board reviewed by names only, so nothing found there is not a clear result. All 50 states have award data; hand research went region by region and is deepest at research universities. Every tie on the map links to its sources.</p>
 <h3>Add a school</h3><p>Is a four-year school missing? Send its details on GitHub, and it is reviewed before it goes on the map.</p>
-<p><a class="btn linkBtn" href="https://github.com/zyadkhan05/zyadkhan05.github.io/issues/new?template=add-school.yml" target="_blank" rel="noopener">Add a school</a></p>
+<p><a class="btn linkBtn" href="https://github.com/divestusm/divestment-map/issues/new?template=add-school.yml" target="_blank" rel="noopener">Add a school</a></p>
 <h3>Evidence tiers</h3><dl>
 <dt>Documented</dt><dd>A primary source: a government database, a DoD list, a filing, or a statement by the school or organization involved.</dd>
 <dt>Reported</dt><dd>Press reporting, student newspapers and other secondary sources, not confirmed against a primary record.</dd>
