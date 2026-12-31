@@ -268,13 +268,22 @@ def tie_check(item):
     try:
         agency, via = m.group(1), m.group(2)
         level = "toptier" if agency in AGENCY.values() else "subtier"
-        names = [via] if via else names_for(school)
+        if via:  # spell out SUNY and CUNY, and try the school's own names too
+            full = via.replace("SUNY", "the State University of New York").replace("CUNY", "the City University of New York")
+            names = [via, full] + names_for(school)
+        else:
+            names = names_for(school)
         found = {}
         for name in names:
             for text in variants(name)[:4]:
                 for a in awards(text.upper(), level, agency):
                     if key(a.get("Recipient Name") or "") in {key(n) for n in names}:
                         found[a.get("generated_internal_id")] = a
+        if not found and level == "subtier":  # list the school's other Defense awards, to review by hand
+            for text in [t.upper() for n in names for t in variants(n)[:4]]:
+                for a in awards(text, "toptier", AGENCY["dod"]):
+                    if key(a.get("Recipient Name") or "") in {key(n) for n in names}:
+                        out.setdefault("other_dod", {})[a.get("generated_internal_id")] = a
         rows = sorted(found.values(), key=lambda a: -(a.get("Award Amount") or 0))
         start = squash(tie["detail"].rstrip(". "))[:40]
         hits = [a for a in rows if start and start[:25] in plain(a.get("Description"))]
