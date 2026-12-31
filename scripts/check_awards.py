@@ -238,6 +238,23 @@ def squash(text):
     return re.sub(r"[^A-Z0-9]+", "", (text or "").upper())
 
 
+def by_description(detail, level, agency):
+    """Awards whose description starts the way the entry does, whoever received them."""
+    text = re.sub(r"\s*(\.\.\.|\u2026)\s*$", "", detail).strip()
+    phrase = text if len(text) <= 60 else text[:60].rsplit(" ", 1)[0]
+    if len(phrase) < 12:
+        return []
+    out = []
+    for codes in CODES:
+        r = post("/search/spending_by_award/", {"filters": {
+            "award_type_codes": codes, "time_period": PERIOD, "keywords": [phrase],
+            "agencies": [{"type": "awarding", "tier": level, "name": agency}]},
+            "fields": ["Award ID", "Recipient Name", "Award Amount", "Description", "generated_internal_id"],
+            "sort": "Award Amount" if codes[0][0] != "I" else "Award ID", "order": "desc", "limit": 100, "page": 1})
+        out += [a for a in r["results"] if squash(a.get("Description")).startswith(squash(text)[:60])]
+    return out
+
+
 def tie_check(item):
     """One map entry that only links the USAspending home page: find the awards behind it."""
     school, tie = item
@@ -256,6 +273,8 @@ def tie_check(item):
         rows = sorted(found.values(), key=lambda a: -(a.get("Award Amount") or 0))
         start = squash(tie["detail"].rstrip(". "))[:40]
         hits = [a for a in rows if start and squash(a.get("Description")).startswith(start[:25])]
+        if not hits:  # the recipient may be filed under another name: look the description up
+            hits = by_description(tie["detail"], level, agency)[:10]
         keep = {a.get("generated_internal_id"): a for a in hits + rows[:15]}.values()
         out["agency_total"], out["agency_count"] = round(sum(a.get("Award Amount") or 0 for a in rows) / 1e6, 3), len(rows)
         out["awards"] = [{"amount": a.get("Award Amount"), "id": a.get("Award ID"), "recipient": a.get("Recipient Name"),
@@ -267,7 +286,8 @@ def tie_check(item):
 
 
 def run_ties(schools):
-    items = [(s, t) for s in schools for t in s.get("ties", []) if t.get("unchecked") and TIE.match(t["title"])]
+    items = [(s, t) for s in schools for t in s.get("ties", []) if t.get("unchecked") and TIE.match(t["title"])
+             and all(x["url"] == "https://www.usaspending.gov/" for x in t.get("src", []))]
     print("checking %d award entries" % len(items), flush=True)
     with ThreadPoolExecutor(5) as pool:
         results = list(pool.map(tie_check, items))
