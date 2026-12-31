@@ -1,6 +1,6 @@
 # Palestine Divestment Map
 
-An interactive map of US four-year colleges and their ties to the occupation: weapons research, military and police contracts, israeli institutions, endowments, tech, lobbying and their boards. Every tie links to a public source.
+An interactive map of US four-year colleges and their ties to the occupation: weapons research, military and police contracts, israeli institutions, endowments, tech, lobbying and their boards. 
 
 **[https://map.divestusm.org](https://map.divestusm.org)**
 
